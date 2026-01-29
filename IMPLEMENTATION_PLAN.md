@@ -52,12 +52,12 @@ Reference: See `SPEC.md` for full specifications.
 
 - [x] **0.5** Create `terraform/.env.template` for 1Password integration:
   ```bash
-  TF_VAR_confluent_cloud_api_key=op://Confluent/transcription-demo/cloud-api-key
-  TF_VAR_confluent_cloud_api_secret=op://Confluent/transcription-demo/cloud-api-secret
-  TF_VAR_kafka_api_key=op://Confluent/transcription-demo/cluster-api-key
-  TF_VAR_kafka_api_secret=op://Confluent/transcription-demo/cluster-api-secret
-  TF_VAR_environment_id=op://Confluent/transcription-demo/environment-id
-  TF_VAR_kafka_cluster_id=op://Confluent/transcription-demo/cluster-id
+  TF_VAR_confluent_cloud_api_key=op://Employee/transcription-demo/cloud-api-key
+  TF_VAR_confluent_cloud_api_secret=op://Employee/transcription-demo/cloud-api-secret
+  TF_VAR_kafka_api_key=op://Employee/transcription-demo/cluster-api-key
+  TF_VAR_kafka_api_secret=op://Employee/transcription-demo/cluster-api-secret
+  TF_VAR_environment_id=op://Employee/transcription-demo/environment-id
+  TF_VAR_kafka_cluster_id=op://Employee/transcription-demo/cluster-id
   ```
 
 - [x] **0.6** Create `terraform/.gitignore`:
@@ -65,11 +65,12 @@ Reference: See `SPEC.md` for full specifications.
   - Ignore `.terraform/` directory
   - Ignore `*.tfstate*` files
 
-- [ ] **0.7** Test Terraform:
+- [x] **0.7** Test Terraform:
   - Run `terraform init`
   - Run `op run --env-file=.env.template -- terraform plan`
   - Run `op run --env-file=.env.template -- terraform apply`
   - Verify topic exists in Confluent Cloud Console
+  - ✓ Topic `transcription-segments` created with 6 partitions
 
 ## Phase 1: Project Setup
 
@@ -110,12 +111,12 @@ Reference: See `SPEC.md` for full specifications.
 
 - [ ] **1.5** Create `.env.template` with 1Password secret references:
   ```bash
-  BOOTSTRAP_SERVERS=op://Confluent/transcription-demo/bootstrap-servers
-  CLUSTER_API_KEY=op://Confluent/transcription-demo/cluster-api-key
-  CLUSTER_API_SECRET=op://Confluent/transcription-demo/cluster-api-secret
-  SCHEMA_REGISTRY_URL=op://Confluent/transcription-demo/schema-registry-url
-  SCHEMA_REGISTRY_API_KEY=op://Confluent/transcription-demo/sr-api-key
-  SCHEMA_REGISTRY_API_SECRET=op://Confluent/transcription-demo/sr-api-secret
+  BOOTSTRAP_SERVERS=op://Employee/transcription-demo/bootstrap-servers
+  CLUSTER_API_KEY=op://Employee/transcription-demo/cluster-api-key
+  CLUSTER_API_SECRET=op://Employee/transcription-demo/cluster-api-secret
+  SCHEMA_REGISTRY_URL=op://Employee/transcription-demo/schema-registry-url
+  SCHEMA_REGISTRY_API_KEY=op://Employee/transcription-demo/sr-api-key
+  SCHEMA_REGISTRY_API_SECRET=op://Employee/transcription-demo/sr-api-secret
   ```
 
 - [ ] **1.6** Update application config to read from environment variables (no gradle.properties secrets)
