@@ -438,10 +438,12 @@ Reference: See `SPEC.md` for full specifications.
   - Also accepts optional texts argument for specific texts
   - Includes input validation and usage examples
 
-- [ ] **8.3** Create `scripts/reset-demo.sh`:
+- [x] **8.3** Create `scripts/reset-demo.sh`:
   - Use Confluent CLI or kafka-topics to delete and recreate topic
   - Delete state store directories (/tmp/kafka-streams-*)
   - Print instructions for restarting apps
+  - Uses 1Password to retrieve cluster and environment IDs
+  - Supports --skip-topic and --skip-state flags for partial resets
 
 - [ ] **8.4** Create `scripts/demo-full.sh`:
   - Start all 3 streams instances in background
