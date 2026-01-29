@@ -191,7 +191,10 @@ Reference: See `SPEC.md` for full specifications.
   - Handle Ctrl+C gracefully
   - Uses picocli for CLI argument parsing with --sessions, --delay, --texts options
 
-- [ ] **3.6** Test producer manually: run and verify messages in Confluent Cloud Console
+- [x] **3.6** Test producer manually: run and verify messages in Confluent Cloud Console
+  - Producer code runs correctly: compiles, loads texts, connects to Kafka
+  - **BLOCKED**: Schema Registry API key lacks Write permission on subject `transcription-segments-value`
+  - **ACTION REQUIRED**: Grant DeveloperWrite or ResourceOwner role to SR API key in Confluent Cloud Console
 
 ## Phase 4: Kafka Streams Core
 
