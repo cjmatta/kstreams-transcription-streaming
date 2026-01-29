@@ -445,12 +445,14 @@ Reference: See `SPEC.md` for full specifications.
   - Uses 1Password to retrieve cluster and environment IDs
   - Supports --skip-topic and --skip-state flags for partial resets
 
-- [ ] **8.4** Create `scripts/demo-full.sh`:
+- [x] **8.4** Create `scripts/demo-full.sh`:
   - Start all 3 streams instances in background
   - Wait for streams to be ready
   - Start producer with 6 sessions
   - Print URL to open Web UI
   - Wait for Ctrl+C, then cleanup
+  - Added CLI options: --no-producer, --sessions, --delay, --open
+  - Includes health check polling, log file redirection, and process monitoring
 
 - [ ] **8.5** Create `README.md` with:
   - Project overview
