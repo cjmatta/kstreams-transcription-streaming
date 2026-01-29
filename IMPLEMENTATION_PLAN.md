@@ -171,10 +171,11 @@ Reference: See `SPEC.md` for full specifications.
   - (Plain text, cleaned of Gutenberg headers/footers)
   - Downloaded from Project Gutenberg and cleaned of headers/footers
 
-- [ ] **3.3** Create `TextParser` utility class:
+- [x] **3.3** Create `TextParser` utility class:
   - Load text file from resources
   - Split into sentences (handle abbreviations like Mr., Mrs., Dr.)
   - Return List<String> of segments
+  - Added comprehensive unit tests for sentence parsing and resource loading
 
 - [ ] **3.4** Create `TranscriptionProducer` class:
   - Configure KafkaProducer with JSON Schema serializer
