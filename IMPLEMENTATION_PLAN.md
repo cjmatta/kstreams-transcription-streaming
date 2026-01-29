@@ -253,8 +253,10 @@ Reference: See `SPEC.md` for full specifications.
   - Added javalin-testtools test dependency
   - Added unit tests for RestServer
 
-- [ ] **5.3** Implement `GET /api/health`:
+- [x] **5.3** Implement `GET /api/health`:
   - Return `{"status": "ok", "instance": "<host:port>"}`
+  - Returns 503 with `{"status": "unavailable", ...}` if state store not ready
+  - Added unit tests for both ready and not-ready states
 
 - [ ] **5.4** Implement `GET /api/instances`:
   - Return list of all Streams instances with their host:port

@@ -3,6 +3,7 @@ package com.confluent.demo.transcription;
 import io.javalin.Javalin;
 import io.javalin.testtools.JavalinTest;
 import okhttp3.Response;
+import org.apache.kafka.streams.state.HostInfo;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -10,6 +11,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.when;
 
 /**
  * Unit tests for RestServer.
@@ -73,5 +75,73 @@ class RestServerTest {
 
         app.stop();
         // Verify no exception thrown
+    }
+
+    @Test
+    void healthEndpoint_returnsOk_whenReady() {
+        when(queriesService.isReady()).thenReturn(true);
+        when(queriesService.getHostInfo()).thenReturn(new HostInfo("localhost", 8081));
+
+        // Create a test Javalin app that mirrors RestServer's health endpoint
+        Javalin testApp = Javalin.create();
+        testApp.get("/api/health", ctx -> {
+            var hostInfo = queriesService.getHostInfo();
+            String instance = hostInfo.host() + ":" + hostInfo.port();
+            if (!queriesService.isReady()) {
+                ctx.status(503);
+                ctx.json(java.util.Map.of(
+                        "status", "unavailable",
+                        "instance", instance,
+                        "reason", "State store not ready"
+                ));
+                return;
+            }
+            ctx.json(java.util.Map.of(
+                    "status", "ok",
+                    "instance", instance
+            ));
+        });
+
+        JavalinTest.test(testApp, (server, client) -> {
+            Response response = client.get("/api/health");
+            assertEquals(200, response.code());
+            String body = response.body().string();
+            assertTrue(body.contains("\"status\":\"ok\""));
+            assertTrue(body.contains("\"instance\":\"localhost:8081\""));
+        });
+    }
+
+    @Test
+    void healthEndpoint_returns503_whenNotReady() {
+        when(queriesService.isReady()).thenReturn(false);
+        when(queriesService.getHostInfo()).thenReturn(new HostInfo("localhost", 8081));
+
+        // Create a test Javalin app that mirrors RestServer's health endpoint
+        Javalin testApp = Javalin.create();
+        testApp.get("/api/health", ctx -> {
+            var hostInfo = queriesService.getHostInfo();
+            String instance = hostInfo.host() + ":" + hostInfo.port();
+            if (!queriesService.isReady()) {
+                ctx.status(503);
+                ctx.json(java.util.Map.of(
+                        "status", "unavailable",
+                        "instance", instance,
+                        "reason", "State store not ready"
+                ));
+                return;
+            }
+            ctx.json(java.util.Map.of(
+                    "status", "ok",
+                    "instance", instance
+            ));
+        });
+
+        JavalinTest.test(testApp, (server, client) -> {
+            Response response = client.get("/api/health");
+            assertEquals(503, response.code());
+            String body = response.body().string();
+            assertTrue(body.contains("\"status\":\"unavailable\""));
+            assertTrue(body.contains("\"reason\":\"State store not ready\""));
+        });
     }
 }

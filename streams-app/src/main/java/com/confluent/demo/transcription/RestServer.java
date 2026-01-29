@@ -77,19 +77,48 @@ public class RestServer {
     /**
      * Registers all API endpoints.
      *
-     * Endpoints will be implemented in subsequent tasks:
+     * Endpoints:
      * - GET /api/health - Health check
-     * - GET /api/instances - List all Streams instances
-     * - GET /api/sessions - List all session IDs
-     * - GET /api/sessions/{sessionId} - Get session state
-     * - GET /api/sessions/{sessionId}/stream - SSE stream
+     * - GET /api/instances - List all Streams instances (TODO: 5.4)
+     * - GET /api/sessions - List all session IDs (TODO: 5.5)
+     * - GET /api/sessions/{sessionId} - Get session state (TODO: 5.6)
+     * - GET /api/sessions/{sessionId}/stream - SSE stream (TODO: Phase 6)
      */
     private void registerEndpoints() {
-        // Placeholder endpoints - will be implemented in tasks 5.3-5.6
         log.debug("Registering API endpoints");
 
         // Root endpoint for basic connectivity test
         app.get("/", ctx -> ctx.result("Transcription Streaming Demo API"));
+
+        // Health check endpoint
+        app.get("/api/health", this::handleHealth);
+    }
+
+    /**
+     * Handles GET /api/health requests.
+     *
+     * Returns a JSON response with status and instance information.
+     * Returns 503 Service Unavailable if the streams app is not ready.
+     */
+    private void handleHealth(Context ctx) {
+        var hostInfo = queriesService.getHostInfo();
+        String instance = hostInfo.host() + ":" + hostInfo.port();
+
+        if (!queriesService.isReady()) {
+            log.warn("Health check failed: state store not ready");
+            ctx.status(503);
+            ctx.json(java.util.Map.of(
+                    "status", "unavailable",
+                    "instance", instance,
+                    "reason", "State store not ready"
+            ));
+            return;
+        }
+
+        ctx.json(java.util.Map.of(
+                "status", "ok",
+                "instance", instance
+        ));
     }
 
     /**
