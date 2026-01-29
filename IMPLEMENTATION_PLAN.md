@@ -177,11 +177,12 @@ Reference: See `SPEC.md` for full specifications.
   - Return List<String> of segments
   - Added comprehensive unit tests for sentence parsing and resource loading
 
-- [ ] **3.4** Create `TranscriptionProducer` class:
+- [x] **3.4** Create `TranscriptionProducer` class:
   - Configure KafkaProducer with JSON Schema serializer
   - Method to start streaming a text with given sessionId
   - Configurable delay between segments (default 750ms)
   - Graceful shutdown support
+  - Includes async streaming via CompletableFuture and ExecutorService
 
 - [ ] **3.5** Create `ProducerApp` main class:
   - Parse command line args: number of sessions, delay, specific texts
