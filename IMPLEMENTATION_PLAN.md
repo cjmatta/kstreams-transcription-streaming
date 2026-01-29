@@ -396,11 +396,17 @@ Reference: See `SPEC.md` for full specifications.
   - Updates status dots and shows partition counts (e.g., ":8081 (3p)")
   - Polls every 5 seconds with immediate check on load
 
-- [ ] **7.6** Create `app.js` - Main Application Logic:
+- [x] **7.6** Create `app.js` - Main Application Logic:
   - On load, fetch `/api/sessions` to get active sessions
   - Create panel for each session
   - Add Session button: prompt for text selection, call producer API (or just start new producer)
   - Reset button: call reset endpoint
+  - Implemented loadActiveSessions() with retry logic for 503/network errors
+  - Implemented handleReset() with confirmation dialog
+  - Implemented handleAddSession() with modal showing text selection
+  - Implemented generateSessionId() to create unique session IDs (e.g., hamlet-001)
+  - Implemented setupButtonHandlers() and setupModalHandlers() for event handling
+  - Modal supports Enter key to start, Escape to close, backdrop click to close
 
 - [ ] **7.7** Configure Javalin to serve static files from classpath `/static/`
 

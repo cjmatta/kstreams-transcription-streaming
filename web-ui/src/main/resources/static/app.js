@@ -3,7 +3,7 @@
  *
  * Task 7.4: Session Panel Component
  * Task 7.5: Instance Status Component
- * Task 7.6: Main Application Logic (to be added)
+ * Task 7.6: Main Application Logic
  */
 
 'use strict';
@@ -575,31 +575,219 @@ function startInstanceStatusPolling() {
 }
 
 // ============================================================================
-// PLACEHOLDER FUNCTIONS (to be implemented in Task 7.6)
+// MAIN APPLICATION LOGIC (Task 7.6)
 // ============================================================================
 
 /**
- * Fetches and displays active sessions
- * TODO: Implement in Task 7.6
+ * Fetches and displays active sessions from the API
  */
-function loadActiveSessions() {
-    // Will fetch /api/sessions and create panels
+async function loadActiveSessions() {
+    try {
+        const response = await fetch(`${CONFIG.apiBasePath}/sessions`, {
+            method: 'GET',
+            headers: { 'Accept': 'application/json' },
+            signal: AbortSignal.timeout(5000)
+        });
+
+        if (!response.ok) {
+            if (response.status === 503) {
+                console.log('Streams app not ready yet, will retry...');
+                // Retry after a delay
+                setTimeout(loadActiveSessions, 3000);
+                return;
+            }
+            throw new Error(`Failed to fetch sessions: ${response.status}`);
+        }
+
+        const sessions = await response.json();
+        console.log('Loaded active sessions:', sessions);
+
+        // Add panels for each session
+        if (Array.isArray(sessions)) {
+            sessions.forEach(sessionId => {
+                if (!state.sessions.has(sessionId)) {
+                    addSession(sessionId);
+                }
+            });
+        }
+    } catch (err) {
+        console.error('Error loading active sessions:', err);
+        // Retry after a delay on network errors
+        if (err.name === 'TimeoutError' || err.name === 'TypeError') {
+            console.log('Will retry loading sessions...');
+            setTimeout(loadActiveSessions, 3000);
+        }
+    }
 }
 
 /**
- * Handles reset button click
- * TODO: Implement in Task 7.6
+ * Handles reset button click - clears all sessions and state
  */
 function handleReset() {
-    // Will call reset endpoint and clear UI
+    if (!confirm('Reset will disconnect all sessions and clear the display. Continue?')) {
+        return;
+    }
+
+    console.log('Resetting demo...');
+
+    // Get all session IDs before clearing
+    const sessionIds = Array.from(state.sessions.keys());
+
+    // Remove all sessions
+    sessionIds.forEach(sessionId => {
+        removeSession(sessionId);
+    });
+
+    // Show empty state
+    updateEmptyState();
+
+    console.log('Demo reset complete');
 }
 
 /**
- * Handles add session button click
- * TODO: Implement in Task 7.6
+ * Shows the add session modal
+ */
+function showAddSessionModal() {
+    const modal = document.getElementById('add-session-modal');
+    if (modal) {
+        modal.classList.remove('hidden');
+        // Focus the select element
+        const textSelect = document.getElementById('text-select');
+        if (textSelect) {
+            textSelect.focus();
+        }
+    }
+}
+
+/**
+ * Hides the add session modal
+ */
+function hideAddSessionModal() {
+    const modal = document.getElementById('add-session-modal');
+    if (modal) {
+        modal.classList.add('hidden');
+    }
+}
+
+/**
+ * Generates a unique session ID for a given text source
+ * @param {string} textSource - The text source name (e.g., 'hamlet')
+ * @returns {string} A unique session ID (e.g., 'hamlet-001')
+ */
+function generateSessionId(textSource) {
+    // Find the highest existing sequence number for this text source
+    let maxSequence = 0;
+    const prefix = textSource + '-';
+
+    state.sessions.forEach((session, sessionId) => {
+        if (sessionId.startsWith(prefix)) {
+            const suffix = sessionId.substring(prefix.length);
+            const num = parseInt(suffix, 10);
+            if (!isNaN(num) && num > maxSequence) {
+                maxSequence = num;
+            }
+        }
+    });
+
+    // Generate new sequence number
+    const newSequence = (maxSequence + 1).toString().padStart(3, '0');
+    return `${textSource}-${newSequence}`;
+}
+
+/**
+ * Handles add session modal start button
+ */
+function handleAddSessionStart() {
+    const textSelect = document.getElementById('text-select');
+    if (!textSelect) return;
+
+    const textSource = textSelect.value;
+    if (!textSource) {
+        alert('Please select a text source');
+        return;
+    }
+
+    // Generate a unique session ID
+    const sessionId = generateSessionId(textSource);
+
+    // Hide modal
+    hideAddSessionModal();
+
+    // Add the session panel and connect to its stream
+    // Note: The producer must be running and producing events for this session
+    // for the transcription to actually stream. This just creates the UI panel
+    // and connects to the SSE endpoint.
+    addSession(sessionId);
+
+    console.log(`Started new session: ${sessionId}`);
+}
+
+/**
+ * Handles add session button click - shows the modal
  */
 function handleAddSession() {
-    // Will show modal and start new session
+    showAddSessionModal();
+}
+
+/**
+ * Sets up event handlers for the add session modal
+ */
+function setupModalHandlers() {
+    const modal = document.getElementById('add-session-modal');
+    const backdrop = modal?.querySelector('.modal-backdrop');
+    const cancelBtn = document.getElementById('modal-cancel');
+    const startBtn = document.getElementById('modal-start');
+    const textSelect = document.getElementById('text-select');
+
+    // Close on backdrop click
+    if (backdrop) {
+        backdrop.addEventListener('click', hideAddSessionModal);
+    }
+
+    // Close on cancel button
+    if (cancelBtn) {
+        cancelBtn.addEventListener('click', hideAddSessionModal);
+    }
+
+    // Start session on start button
+    if (startBtn) {
+        startBtn.addEventListener('click', handleAddSessionStart);
+    }
+
+    // Allow Enter key to start session
+    if (textSelect) {
+        textSelect.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter') {
+                handleAddSessionStart();
+            }
+        });
+    }
+
+    // Allow Escape key to close modal
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+            const modal = document.getElementById('add-session-modal');
+            if (modal && !modal.classList.contains('hidden')) {
+                hideAddSessionModal();
+            }
+        }
+    });
+}
+
+/**
+ * Sets up event handlers for header buttons
+ */
+function setupButtonHandlers() {
+    const resetBtn = document.getElementById('reset-btn');
+    const addSessionBtn = document.getElementById('add-session-btn');
+
+    if (resetBtn) {
+        resetBtn.addEventListener('click', handleReset);
+    }
+
+    if (addSessionBtn) {
+        addSessionBtn.addEventListener('click', handleAddSession);
+    }
 }
 
 // ============================================================================
@@ -618,7 +806,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // Task 7.5: Set up instance status polling
     startInstanceStatusPolling();
 
-    // TODO: Task 7.6 - Load active sessions and set up button handlers
+    // Task 7.6: Set up button handlers and load active sessions
+    setupButtonHandlers();
+    setupModalHandlers();
+    loadActiveSessions();
 });
 
 // Export functions for testing and external use
@@ -637,6 +828,15 @@ if (typeof module !== 'undefined' && module.exports) {
         updateInstanceStatusUI,
         updateInstanceStatus,
         startInstanceStatusPolling,
+        loadActiveSessions,
+        handleReset,
+        handleAddSession,
+        handleAddSessionStart,
+        showAddSessionModal,
+        hideAddSessionModal,
+        generateSessionId,
+        setupButtonHandlers,
+        setupModalHandlers,
         state,
         CONFIG
     };
