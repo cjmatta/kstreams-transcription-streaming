@@ -19,7 +19,7 @@ Reference: See `SPEC.md` for full specifications.
   - State stores: `/tmp/kafka-streams*`
   - Ralph: `.ralph-stop`
 
-- [ ] **0.2** Create initial commit with project scaffolding files
+- [x] **0.2** Create initial commit with project scaffolding files
 
 ## Phase 0.5: Confluent Cloud Infrastructure (Terraform)
 
