@@ -454,12 +454,13 @@ Reference: See `SPEC.md` for full specifications.
   - Added CLI options: --no-producer, --sessions, --delay, --open
   - Includes health check polling, log file redirection, and process monitoring
 
-- [ ] **8.5** Create `README.md` with:
+- [x] **8.5** Create `README.md` with:
   - Project overview
   - Prerequisites (Java 17, Confluent Cloud cluster)
   - Setup instructions (gradle.properties)
   - How to run the demo
   - Demo scenarios walkthrough
+  - Enhanced with: architecture diagram, API endpoints, available texts, troubleshooting guide
 
 ## Phase 9: Docker Deployment
 
