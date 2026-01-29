@@ -1,0 +1,472 @@
+# Transcription Streaming Demo - Implementation Plan
+
+Reference: See `SPEC.md` for full specifications.
+
+## Phase 0: Repository Setup
+
+- [x] **0.0** Initialize git repository:
+  ```bash
+  git init
+  git branch -M main
+  ```
+
+- [x] **0.1** Create `.gitignore` with comprehensive exclusions:
+  - Gradle: `.gradle/`, `build/`, `*.class`
+  - Secrets: `gradle.properties`, `*.tfvars`, `.env`
+  - Terraform: `.terraform/`, `*.tfstate*`
+  - IDE: `.idea/`, `*.iml`, `.vscode/`
+  - OS: `.DS_Store`, `Thumbs.db`
+  - State stores: `/tmp/kafka-streams*`
+  - Ralph: `.ralph-stop`
+
+- [ ] **0.2** Create initial commit with project scaffolding files
+
+## Phase 0.5: Confluent Cloud Infrastructure (Terraform)
+
+- [ ] **0.1** Create `terraform/` directory structure:
+  ```
+  terraform/
+  ├── main.tf
+  ├── variables.tf
+  ├── outputs.tf
+  ├── terraform.tfvars.example
+  └── .gitignore
+  ```
+
+- [ ] **0.2** Create `terraform/variables.tf`:
+  - `confluent_cloud_api_key` and `confluent_cloud_api_secret`
+  - `environment_id` - Confluent Cloud environment
+  - `cluster_id` - Kafka cluster ID
+  - `service_account_id` - SA with prefix permissions
+
+- [ ] **0.3** Create `terraform/main.tf`:
+  - Configure Confluent provider
+  - Data sources for existing cluster and environment
+  - `confluent_kafka_topic` for `transcription-segments` (6 partitions)
+  - Schema Registry schema resource (optional, auto-register works too)
+
+- [ ] **0.4** Create `terraform/outputs.tf`:
+  - Output bootstrap servers
+  - Output Schema Registry URL
+  - Output topic name
+
+- [ ] **0.5** Create `terraform/.env.template` for 1Password integration:
+  ```bash
+  TF_VAR_confluent_cloud_api_key=op://Confluent/transcription-demo/cloud-api-key
+  TF_VAR_confluent_cloud_api_secret=op://Confluent/transcription-demo/cloud-api-secret
+  TF_VAR_kafka_api_key=op://Confluent/transcription-demo/cluster-api-key
+  TF_VAR_kafka_api_secret=op://Confluent/transcription-demo/cluster-api-secret
+  TF_VAR_environment_id=op://Confluent/transcription-demo/environment-id
+  TF_VAR_kafka_cluster_id=op://Confluent/transcription-demo/cluster-id
+  ```
+
+- [ ] **0.6** Create `terraform/.gitignore`:
+  - Ignore `*.tfvars` (contains secrets)
+  - Ignore `.terraform/` directory
+  - Ignore `*.tfstate*` files
+
+- [ ] **0.7** Test Terraform:
+  - Run `terraform init`
+  - Run `op run --env-file=.env.template -- terraform plan`
+  - Run `op run --env-file=.env.template -- terraform apply`
+  - Verify topic exists in Confluent Cloud Console
+
+## Phase 1: Project Setup
+
+- [ ] **1.1** Create Gradle multi-module project structure:
+  ```
+  transcription-streaming/
+  ├── build.gradle.kts (root)
+  ├── settings.gradle.kts
+  ├── gradle.properties
+  ├── producer/
+  │   └── build.gradle.kts
+  ├── streams-app/
+  │   └── build.gradle.kts
+  └── web-ui/
+      └── build.gradle.kts
+  ```
+
+- [ ] **1.2** Configure root `build.gradle.kts` with:
+  - Java 17 toolchain
+  - Common dependencies plugin
+  - Confluent Maven repository (https://packages.confluent.io/maven/)
+
+- [ ] **1.3** Create `gradle.properties` with Confluent Cloud placeholders:
+  ```
+  bootstrapServers=PLACEHOLDER
+  clusterApiKey=PLACEHOLDER
+  clusterApiSecret=PLACEHOLDER
+  schemaRegistryUrl=PLACEHOLDER
+  schemaRegistryApiKey=PLACEHOLDER
+  schemaRegistryApiSecret=PLACEHOLDER
+  ```
+
+- [ ] **1.4** Create `.gitignore` excluding:
+  - Build directories
+  - IDE files
+  - State store directories
+  - `.env` files (but not `.env.template`)
+
+- [ ] **1.5** Create `.env.template` with 1Password secret references:
+  ```bash
+  BOOTSTRAP_SERVERS=op://Confluent/transcription-demo/bootstrap-servers
+  CLUSTER_API_KEY=op://Confluent/transcription-demo/cluster-api-key
+  CLUSTER_API_SECRET=op://Confluent/transcription-demo/cluster-api-secret
+  SCHEMA_REGISTRY_URL=op://Confluent/transcription-demo/schema-registry-url
+  SCHEMA_REGISTRY_API_KEY=op://Confluent/transcription-demo/sr-api-key
+  SCHEMA_REGISTRY_API_SECRET=op://Confluent/transcription-demo/sr-api-secret
+  ```
+
+- [ ] **1.6** Update application config to read from environment variables (no gradle.properties secrets)
+
+## Phase 2: Data Models & Schema Registry
+
+- [ ] **2.1** Create shared module or source set for data models
+
+- [ ] **2.2** Create `TranscriptionSegment` record/class:
+  - Fields: `sessionId`, `segmentIndex`, `text`, `timestamp`, `textSource`
+  - Include Jackson annotations for JSON serialization
+
+- [ ] **2.3** Create `TranscriptionState` record/class:
+  - Fields: `sessionId`, `textSource`, `segments` (List), `lastUpdated`
+  - Include a method to add a segment and return new state
+
+- [ ] **2.4** Create JSON Schema files in `src/main/resources/schemas/`:
+  - `transcription-segment.json`
+  - `transcription-state.json`
+
+- [ ] **2.5** Create custom Serdes for TranscriptionSegment and TranscriptionState using Jackson
+
+## Phase 3: Producer App
+
+- [ ] **3.1** Configure `producer/build.gradle.kts`:
+  - kafka-clients dependency
+  - kafka-json-schema-serializer dependency
+  - Jackson dependency
+  - Application plugin with main class
+
+- [ ] **3.2** Download and add public domain texts to `producer/src/main/resources/texts/`:
+  - hamlet.txt
+  - alice.txt
+  - gatsby.txt
+  - pride.txt
+  - odyssey.txt
+  - frankenstein.txt
+  - (Plain text, cleaned of Gutenberg headers/footers)
+
+- [ ] **3.3** Create `TextParser` utility class:
+  - Load text file from resources
+  - Split into sentences (handle abbreviations like Mr., Mrs., Dr.)
+  - Return List<String> of segments
+
+- [ ] **3.4** Create `TranscriptionProducer` class:
+  - Configure KafkaProducer with JSON Schema serializer
+  - Method to start streaming a text with given sessionId
+  - Configurable delay between segments (default 750ms)
+  - Graceful shutdown support
+
+- [ ] **3.5** Create `ProducerApp` main class:
+  - Parse command line args: number of sessions, delay, specific texts
+  - Start N concurrent session streams
+  - Auto-assign texts round-robin if not specified
+  - Handle Ctrl+C gracefully
+
+- [ ] **3.6** Test producer manually: run and verify messages in Confluent Cloud Console
+
+## Phase 4: Kafka Streams Core
+
+- [ ] **4.1** Configure `streams-app/build.gradle.kts`:
+  - kafka-streams dependency
+  - kafka-streams-json-schema-serde dependency
+  - Javalin dependency (for REST/SSE)
+  - Application plugin with main class
+
+- [ ] **4.2** Create `StreamsConfig` utility class:
+  - Load config from gradle.properties or environment variables
+  - Configure: application.id, bootstrap.servers, security, SerDes
+  - Set `num.standby.replicas=1`
+  - Accept instance-specific overrides (port, state.dir)
+
+- [ ] **4.3** Create `TranscriptionTopology` class:
+  - Build Kafka Streams topology
+  - Read from `transcription-segments` topic
+  - GroupByKey (sessionId is already the key)
+  - Aggregate into TranscriptionState
+  - Materialize as `transcription-store`
+
+- [ ] **4.4** Create `StreamsApp` main class (minimal, no REST yet):
+  - Initialize KafkaStreams with topology
+  - Add shutdown hook
+  - Start streams and block
+
+- [ ] **4.5** Test streams app: run and verify state store populated (via logging or debugger)
+
+## Phase 5: Interactive Queries REST API
+
+- [ ] **5.1** Create `InteractiveQueriesService` class:
+  - Wrap KafkaStreams instance
+  - Method: `getTranscription(sessionId)` -> Optional<TranscriptionState>
+  - Method: `getAllSessionIds()` -> List<String>
+  - Method: `getInstanceForKey(sessionId)` -> HostInfo
+  - Method: `getAllInstances()` -> List<HostInfo>
+
+- [ ] **5.2** Create `RestServer` class using Javalin:
+  - Constructor takes port and InteractiveQueriesService
+  - Start/stop methods
+  - CORS enabled for local development
+
+- [ ] **5.3** Implement `GET /api/health`:
+  - Return `{"status": "ok", "instance": "<host:port>"}`
+
+- [ ] **5.4** Implement `GET /api/instances`:
+  - Return list of all Streams instances with their host:port
+  - Include partition assignments if available
+
+- [ ] **5.5** Implement `GET /api/sessions`:
+  - Query local state store for all keys
+  - Return list of session IDs
+  - Note: For simplicity, only return locally-owned sessions (or aggregate from all instances)
+
+- [ ] **5.6** Implement `GET /api/sessions/{sessionId}`:
+  - Query state store for the session
+  - If local, return TranscriptionState as JSON
+  - If remote, return redirect to correct instance (HTTP 307)
+
+- [ ] **5.7** Update `StreamsApp` main class:
+  - Accept command-line args for port and state.dir
+  - Configure `application.server` property with host:port
+  - Start RestServer after streams is running
+
+- [ ] **5.8** Test REST API: run 2 instances, query sessions from either
+
+## Phase 6: Server-Sent Events
+
+- [ ] **6.1** Create `SseManager` class:
+  - Track active SSE connections per sessionId
+  - Method: `addConnection(sessionId, SseClient)`
+  - Method: `removeConnection(sessionId, SseClient)`
+  - Method: `broadcast(sessionId, event)` -> send to all clients watching that session
+
+- [ ] **6.2** Create `StateStoreListener` that polls for changes:
+  - Background thread that periodically (100ms) checks state store
+  - Detects new segments by comparing lastUpdated timestamps
+  - Notifies SseManager of new segments
+
+- [ ] **6.3** Implement `GET /api/sessions/{sessionId}/stream`:
+  - Validate sessionId exists (or will exist)
+  - If session is remote, redirect to correct instance
+  - If local, register SSE connection with SseManager
+  - Send initial state as first event
+  - Keep connection open, send events as segments arrive
+
+- [ ] **6.4** Handle SSE client disconnection:
+  - Remove from SseManager
+  - Clean up resources
+
+- [ ] **6.5** Test SSE: use curl or browser to connect, verify events stream
+
+## Phase 7: Web UI
+
+- [ ] **7.1** Create `web-ui/src/main/resources/static/` directory structure:
+  ```
+  static/
+  ├── index.html
+  ├── styles.css
+  └── app.js
+  ```
+
+- [ ] **7.2** Create `index.html`:
+  - Basic HTML5 structure
+  - Link to styles.css and app.js
+  - Container div for session panels
+  - Instance status bar
+  - Reset and Add Session buttons
+
+- [ ] **7.3** Create `styles.css`:
+  - Clean, modern styling
+  - Grid layout for session panels (responsive, 3 columns on desktop)
+  - Panel styling with header, status indicator, transcript area
+  - Connection status indicators (green dot = connected, red = disconnected)
+  - Auto-scrolling transcript container
+
+- [ ] **7.4** Create `app.js` - Session Panel Component:
+  - Function to create a session panel element
+  - Connect to SSE endpoint for that session
+  - Update transcript text as events arrive
+  - Update connection status indicator
+  - Handle reconnection on disconnect
+
+- [ ] **7.5** Create `app.js` - Instance Status Component:
+  - Poll `/api/instances` on all known ports (8081, 8082, 8083)
+  - Update status bar with which instances are responding
+  - Show partition count per instance
+
+- [ ] **7.6** Create `app.js` - Main Application Logic:
+  - On load, fetch `/api/sessions` to get active sessions
+  - Create panel for each session
+  - Add Session button: prompt for text selection, call producer API (or just start new producer)
+  - Reset button: call reset endpoint
+
+- [ ] **7.7** Configure Javalin to serve static files from classpath `/static/`
+
+- [ ] **7.8** Test Web UI: open in browser, verify panels update in real-time
+
+## Phase 8: Demo Scripts
+
+- [ ] **8.1** Create `scripts/start-streams.sh`:
+  - Accept instance number (1, 2, or 3) as argument
+  - Set appropriate port and state.dir
+  - Use `op run --env-file=.env.template` to inject secrets
+  - Run streams-app with correct config
+  - Example: `./start-streams.sh 1` starts on port 8081
+
+- [ ] **8.2** Create `scripts/start-producer.sh`:
+  - Accept number of sessions as argument (default: 6)
+  - Accept delay in ms as argument (default: 750)
+  - Use `op run --env-file=.env.template` to inject secrets
+  - Run producer app
+
+- [ ] **8.3** Create `scripts/reset-demo.sh`:
+  - Use Confluent CLI or kafka-topics to delete and recreate topic
+  - Delete state store directories (/tmp/kafka-streams-*)
+  - Print instructions for restarting apps
+
+- [ ] **8.4** Create `scripts/demo-full.sh`:
+  - Start all 3 streams instances in background
+  - Wait for streams to be ready
+  - Start producer with 6 sessions
+  - Print URL to open Web UI
+  - Wait for Ctrl+C, then cleanup
+
+- [ ] **8.5** Create `README.md` with:
+  - Project overview
+  - Prerequisites (Java 17, Confluent Cloud cluster)
+  - Setup instructions (gradle.properties)
+  - How to run the demo
+  - Demo scenarios walkthrough
+
+## Phase 9: Docker Deployment
+
+- [ ] **9.1** Create `streams-app/Dockerfile`:
+  - Multi-stage build (build with Gradle, run with JRE 17 slim)
+  - Copy JAR and resources
+  - Expose port 8080
+  - ENTRYPOINT with configurable JVM options
+
+- [ ] **9.2** Create `producer/Dockerfile`:
+  - Similar multi-stage build
+  - ENTRYPOINT that accepts session count and delay args
+
+- [ ] **9.3** Create `docker-compose.yml`:
+  - 3 streams instances (streams-1, streams-2, streams-3)
+  - 1 producer instance
+  - Environment variable passthrough for Confluent Cloud credentials
+  - Port mappings: 8081, 8082, 8083
+  - Depends_on for startup order
+
+- [ ] **9.4** Create `.env.example`:
+  - Template for Confluent Cloud credentials
+  - Instructions in comments
+
+- [ ] **9.5** Create `scripts/docker-build.sh`:
+  - Build Gradle projects
+  - Build Docker images
+  - Tag appropriately
+
+- [ ] **9.6** Create `scripts/docker-demo.sh`:
+  - Copy .env.example to .env if not exists
+  - Run docker-compose up
+  - Print Web UI URL
+  - Handle Ctrl+C cleanup
+
+- [ ] **9.7** Test Docker deployment end-to-end
+
+## Phase 10: Kubernetes Deployment
+
+- [ ] **10.1** Create `k8s/namespace.yaml`:
+  - Namespace: `transcription-demo`
+
+- [ ] **10.2** Create `k8s/secrets.yaml.example`:
+  - Template for Confluent Cloud credentials
+  - Instructions for creating actual secret
+
+- [ ] **10.3** Create `k8s/configmap.yaml`:
+  - Non-secret configuration (topic names, delays, etc.)
+
+- [ ] **10.4** Create `k8s/streams-statefulset.yaml`:
+  - StatefulSet with 3 replicas
+  - Headless service for stable DNS
+  - Pod anti-affinity (spread across nodes if available)
+  - Environment from Secret and ConfigMap
+  - Liveness and readiness probes on /api/health
+
+- [ ] **10.5** Create `k8s/streams-service.yaml`:
+  - Headless Service for StatefulSet
+  - Additional ClusterIP Service for external access (NodePort or LoadBalancer)
+
+- [ ] **10.6** Create `k8s/producer-deployment.yaml`:
+  - Single replica Deployment
+  - Environment from Secret and ConfigMap
+
+- [ ] **10.7** Update streams-app for Kubernetes instance discovery:
+  - Configure application.server with pod FQDN
+  - Use StatefulSet ordinal for instance ID
+  - Handle DNS-based peer discovery
+
+- [ ] **10.8** Create `scripts/k8s-deploy.sh`:
+  - Apply all manifests in order
+  - Wait for pods ready
+  - Port-forward or print NodePort URL
+
+- [ ] **10.9** Create `scripts/k8s-teardown.sh`:
+  - Delete namespace (cleans up everything)
+
+- [ ] **10.10** Test Kubernetes deployment:
+  - Deploy to local K8s
+  - Verify all pods running
+  - Test failover by deleting a pod
+  - Verify auto-recovery
+
+## Phase 11: Polish & Testing
+
+- [ ] **11.1** Add proper logging throughout (SLF4J + Logback):
+  - Log topology startup
+  - Log REST requests
+  - Log SSE connections
+  - Log instance discovery
+
+- [ ] **11.2** Handle edge cases:
+  - Session doesn't exist yet (SSE should wait and stream when it appears)
+  - State store not ready during startup (return 503)
+  - Producer faster than consumer (shouldn't happen with 750ms delay)
+
+- [ ] **11.3** Add graceful shutdown:
+  - Streams app: close SSE connections, stop Javalin, close KafkaStreams
+  - Producer: finish current segment, close producer
+
+- [ ] **11.4** Test failover scenario end-to-end:
+  - Start 3 instances + producer + UI
+  - Kill instance 2
+  - Verify sessions recover
+  - Document timing
+
+- [ ] **11.5** Test Docker and Kubernetes deployments:
+  - Verify Docker Compose brings up all services
+  - Verify Kubernetes StatefulSet handles pod deletion gracefully
+  - Test reset scripts in both environments
+
+- [ ] **11.6** Clean up and finalize:
+  - Remove debug logging
+  - Ensure all scripts are executable
+  - Verify all example files are complete
+  - Final README review with deployment instructions
+
+## Task Notes for Ralph Loop
+
+- Each task should be completable in one iteration
+- After completing a task, mark it with `[x]` and add a brief note if relevant
+- If a task reveals additional work needed, add new sub-tasks
+- Prioritize tasks that unblock other tasks
+- Test after each phase before moving to next
+- Commit after each phase with descriptive message
