@@ -237,12 +237,14 @@ Reference: See `SPEC.md` for full specifications.
 
 ## Phase 5: Interactive Queries REST API
 
-- [ ] **5.1** Create `InteractiveQueriesService` class:
+- [x] **5.1** Create `InteractiveQueriesService` class:
   - Wrap KafkaStreams instance
   - Method: `getTranscription(sessionId)` -> Optional<TranscriptionState>
   - Method: `getAllSessionIds()` -> List<String>
   - Method: `getInstanceForKey(sessionId)` -> HostInfo
   - Method: `getAllInstances()` -> List<HostInfo>
+  - Also added: `isLocal(sessionId)`, `isReady()`, `getHostInfo()` helper methods
+  - Added comprehensive unit tests with Mockito mocking
 
 - [ ] **5.2** Create `RestServer` class using Javalin:
   - Constructor takes port and InteractiveQueriesService
