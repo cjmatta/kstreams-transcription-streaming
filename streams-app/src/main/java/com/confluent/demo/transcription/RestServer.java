@@ -1,8 +1,12 @@
 package com.confluent.demo.transcription;
 
+import com.confluent.demo.transcription.model.TranscriptionState;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
 import io.javalin.http.HttpStatus;
+import io.javalin.http.sse.SseClient;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -15,20 +19,28 @@ import org.slf4j.LoggerFactory;
 public class RestServer {
 
     private static final Logger log = LoggerFactory.getLogger(RestServer.class);
+    private static final ObjectMapper objectMapper = new ObjectMapper();
 
     private final int port;
     private final InteractiveQueriesService queriesService;
+    private final SseManager sseManager;
+    private final StateStoreListener stateStoreListener;
     private Javalin app;
 
     /**
      * Creates a new RestServer.
      *
-     * @param port           The HTTP port to listen on
-     * @param queriesService The Interactive Queries service for state store access
+     * @param port               The HTTP port to listen on
+     * @param queriesService     The Interactive Queries service for state store access
+     * @param sseManager         The SSE manager for client connection tracking
+     * @param stateStoreListener The state store listener for broadcasting updates
      */
-    public RestServer(int port, InteractiveQueriesService queriesService) {
+    public RestServer(int port, InteractiveQueriesService queriesService,
+                      SseManager sseManager, StateStoreListener stateStoreListener) {
         this.port = port;
         this.queriesService = queriesService;
+        this.sseManager = sseManager;
+        this.stateStoreListener = stateStoreListener;
     }
 
     /**
@@ -83,7 +95,7 @@ public class RestServer {
      * - GET /api/instances - List all Streams instances with partition assignments
      * - GET /api/sessions - List all session IDs (locally-owned)
      * - GET /api/sessions/{sessionId} - Get session state (redirects to owner if remote)
-     * - GET /api/sessions/{sessionId}/stream - SSE stream (TODO: Phase 6)
+     * - GET /api/sessions/{sessionId}/stream - SSE stream for live transcription updates
      */
     private void registerEndpoints() {
         log.debug("Registering API endpoints");
@@ -102,6 +114,9 @@ public class RestServer {
 
         // Single session endpoint
         app.get("/api/sessions/{sessionId}", this::handleSession);
+
+        // SSE stream endpoint for live transcription updates
+        app.sse("/api/sessions/{sessionId}/stream", this::handleSessionStream);
     }
 
     /**
@@ -220,6 +235,72 @@ public class RestServer {
     }
 
     /**
+     * Handles GET /api/sessions/{sessionId}/stream SSE requests.
+     *
+     * Establishes a Server-Sent Events connection for live transcription updates.
+     * If the session is owned by another instance, redirects the client.
+     * On successful connection, sends the initial state and registers for updates.
+     *
+     * @param client The SSE client connection
+     */
+    private void handleSessionStream(SseClient client) {
+        String sessionId = client.ctx().pathParam("sessionId");
+        log.info("SSE stream request for session: {}", sessionId);
+
+        // Check if state store is ready
+        if (!queriesService.isReady()) {
+            log.warn("SSE stream request failed: state store not ready for session {}", sessionId);
+            client.sendEvent("error", "{\"error\": \"State store not ready\"}");
+            client.close();
+            return;
+        }
+
+        // Check if this session is owned by this instance
+        if (!queriesService.isLocal(sessionId)) {
+            // Redirect to the owning instance
+            var owner = queriesService.getInstanceForKey(sessionId);
+            String redirectUrl = String.format("http://%s:%d/api/sessions/%s/stream",
+                    owner.host(), owner.port(), sessionId);
+            log.debug("Redirecting SSE stream for session {} to {}", sessionId, redirectUrl);
+
+            // Send redirect event and close - client must reconnect to correct instance
+            String redirectJson = String.format("{\"redirect\": \"%s\"}", redirectUrl);
+            client.sendEvent("redirect", redirectJson);
+            client.close();
+            return;
+        }
+
+        // Register the client for updates
+        sseManager.addConnection(sessionId, client);
+
+        // Clear cached timestamp to ensure immediate broadcast of current state
+        stateStoreListener.clearCachedTimestamp(sessionId);
+
+        // Send initial state as "connected" event
+        var stateOpt = queriesService.getTranscription(sessionId);
+        if (stateOpt.isPresent()) {
+            try {
+                String stateJson = objectMapper.writeValueAsString(stateOpt.get());
+                client.sendEvent("connected", stateJson);
+            } catch (JsonProcessingException e) {
+                log.error("Failed to serialize initial state for session {}", sessionId, e);
+            }
+        } else {
+            // Session doesn't exist yet, send waiting message
+            client.sendEvent("connected", "{\"status\": \"waiting\", \"sessionId\": \"" + sessionId + "\"}");
+        }
+
+        // Set up disconnect handler
+        client.onClose(() -> {
+            log.info("SSE client disconnected from session {}", sessionId);
+            sseManager.removeConnection(sessionId, client);
+        });
+
+        // Keep the connection alive
+        client.keepAlive();
+    }
+
+    /**
      * Returns the port this server is running on.
      *
      * @return The HTTP port
@@ -245,5 +326,23 @@ public class RestServer {
      */
     public InteractiveQueriesService getQueriesService() {
         return queriesService;
+    }
+
+    /**
+     * Returns the SSE manager.
+     *
+     * @return The SSE manager
+     */
+    public SseManager getSseManager() {
+        return sseManager;
+    }
+
+    /**
+     * Returns the state store listener.
+     *
+     * @return The state store listener
+     */
+    public StateStoreListener getStateStoreListener() {
+        return stateStoreListener;
     }
 }

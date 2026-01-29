@@ -316,12 +316,16 @@ Reference: See `SPEC.md` for full specifications.
   - Uses ScheduledExecutorService with daemon thread
   - Added comprehensive unit tests (19 tests)
 
-- [ ] **6.3** Implement `GET /api/sessions/{sessionId}/stream`:
+- [x] **6.3** Implement `GET /api/sessions/{sessionId}/stream`:
   - Validate sessionId exists (or will exist)
   - If session is remote, redirect to correct instance
   - If local, register SSE connection with SseManager
   - Send initial state as first event
   - Keep connection open, send events as segments arrive
+  - Added handleSessionStream() method to RestServer with SSE handling
+  - Updated RestServer constructor to accept SseManager and StateStoreListener
+  - Updated StreamsApp to create and wire up SseManager and StateStoreListener
+  - Handles not-ready (sends error event and closes), remote (sends redirect event), and local (sends connected event with initial state) cases
 
 - [ ] **6.4** Handle SSE client disconnection:
   - Remove from SseManager

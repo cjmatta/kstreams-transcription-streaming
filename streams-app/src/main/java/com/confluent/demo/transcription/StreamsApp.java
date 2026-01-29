@@ -90,14 +90,22 @@ public class StreamsApp implements Callable<Integer> {
             return StreamsUncaughtExceptionHandler.StreamThreadExceptionResponse.SHUTDOWN_APPLICATION;
         });
 
-        // Create Interactive Queries service and REST server
+        // Create Interactive Queries service, SSE manager, and state store listener
         HostInfo hostInfo = new HostInfo(host, port);
         InteractiveQueriesService queriesService = new InteractiveQueriesService(streams, hostInfo);
-        RestServer restServer = new RestServer(port, queriesService);
+        SseManager sseManager = new SseManager();
+        StateStoreListener stateStoreListener = new StateStoreListener(queriesService, sseManager);
+
+        // Create REST server with SSE support
+        RestServer restServer = new RestServer(port, queriesService, sseManager, stateStoreListener);
 
         // Add shutdown hook for graceful Ctrl+C handling
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             log.info("Shutdown signal received...");
+            log.info("Stopping state store listener...");
+            stateStoreListener.shutdown();
+            log.info("Closing SSE connections...");
+            sseManager.closeAll();
             log.info("Stopping REST server...");
             restServer.stop();
             log.info("Closing Kafka Streams...");
@@ -115,6 +123,10 @@ public class StreamsApp implements Callable<Integer> {
             // Start the REST server for Interactive Queries
             restServer.start();
             log.info("REST API available at http://{}:{}/api/", host, port);
+
+            // Start the state store listener for SSE broadcasting
+            stateStoreListener.start();
+            log.info("State store listener started for SSE updates");
 
             // Block until shutdown
             shutdownLatch.await();

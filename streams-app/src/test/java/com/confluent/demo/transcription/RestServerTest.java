@@ -28,11 +28,17 @@ class RestServerTest {
     @Mock
     private InteractiveQueriesService queriesService;
 
+    @Mock
+    private SseManager sseManager;
+
+    @Mock
+    private StateStoreListener stateStoreListener;
+
     private RestServer server;
 
     @BeforeEach
     void setUp() {
-        server = new RestServer(8081, queriesService);
+        server = new RestServer(8081, queriesService, sseManager, stateStoreListener);
     }
 
     @Test
@@ -62,7 +68,7 @@ class RestServerTest {
     @Test
     void startAndStop_worksCorrectly() {
         // Use a random high port to avoid conflicts
-        RestServer testServer = new RestServer(0, queriesService);
+        RestServer testServer = new RestServer(0, queriesService, sseManager, stateStoreListener);
 
         // Create and start manually without blocking
         Javalin app = Javalin.create(config -> {
