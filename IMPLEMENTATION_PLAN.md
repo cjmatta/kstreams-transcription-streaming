@@ -222,10 +222,12 @@ Reference: See `SPEC.md` for full specifications.
   - Materialize as `transcription-store`
   - Added comprehensive unit tests using TopologyTestDriver
 
-- [ ] **4.4** Create `StreamsApp` main class (minimal, no REST yet):
+- [x] **4.4** Create `StreamsApp` main class (minimal, no REST yet):
   - Initialize KafkaStreams with topology
   - Add shutdown hook
   - Start streams and block
+  - Uses picocli for CLI args (--port, --host, --state-dir)
+  - Includes state listener and uncaught exception handler for resilience
 
 - [ ] **4.5** Test streams app: run and verify state store populated (via logging or debugger)
 
