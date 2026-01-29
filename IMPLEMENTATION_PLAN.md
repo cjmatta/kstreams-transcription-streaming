@@ -343,13 +343,15 @@ Reference: See `SPEC.md` for full specifications.
 
 ## Phase 7: Web UI
 
-- [ ] **7.1** Create `web-ui/src/main/resources/static/` directory structure:
+- [x] **7.1** Create `web-ui/src/main/resources/static/` directory structure:
   ```
   static/
   ├── index.html
   ├── styles.css
   └── app.js
   ```
+  - Created directory and all three files with placeholder content
+  - Files will be fleshed out in tasks 7.2-7.6
 
 - [ ] **7.2** Create `index.html`:
   - Basic HTML5 structure
