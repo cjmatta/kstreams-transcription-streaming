@@ -430,11 +430,13 @@ Reference: See `SPEC.md` for full specifications.
   - Example: `./start-streams.sh 1` starts on port 8081
   - Created with validation, helpful error messages, and usage instructions
 
-- [ ] **8.2** Create `scripts/start-producer.sh`:
+- [x] **8.2** Create `scripts/start-producer.sh`:
   - Accept number of sessions as argument (default: 6)
   - Accept delay in ms as argument (default: 750)
   - Use `op run --env-file=.env.template` to inject secrets
   - Run producer app
+  - Also accepts optional texts argument for specific texts
+  - Includes input validation and usage examples
 
 - [ ] **8.3** Create `scripts/reset-demo.sh`:
   - Use Confluent CLI or kafka-topics to delete and recreate topic
