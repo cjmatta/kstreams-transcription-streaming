@@ -334,7 +334,12 @@ Reference: See `SPEC.md` for full specifications.
   - SseManager.removeConnection() cleans up client and removes empty session entries
   - Comprehensive unit tests exist in SseManagerTest (18 tests pass)
 
-- [ ] **6.5** Test SSE: use curl or browser to connect, verify events stream
+- [x] **6.5** Test SSE: use curl or browser to connect, verify events stream
+  - Tested with curl using `curl -sN -H "Accept: text/event-stream" http://localhost:8081/api/sessions/hamlet-001/stream`
+  - Verified initial "connected" event sends full transcript state
+  - Verified continuous "update" events stream as new segments arrive
+  - Event format matches SPEC.md: sessionId, textSource, fullText, segmentCount, lastSegmentIndex, lastUpdated
+  - Events arrive approximately every 750ms matching producer delay
 
 ## Phase 7: Web UI
 
