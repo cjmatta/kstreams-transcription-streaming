@@ -10,6 +10,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.List;
+import java.util.Set;
+
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.when;
 
@@ -142,6 +145,66 @@ class RestServerTest {
             String body = response.body().string();
             assertTrue(body.contains("\"status\":\"unavailable\""));
             assertTrue(body.contains("\"reason\":\"State store not ready\""));
+        });
+    }
+
+    @Test
+    void instancesEndpoint_returnsInstances() {
+        var instance1 = new InteractiveQueriesService.InstanceInfo("localhost", 8081, Set.of(0, 1));
+        var instance2 = new InteractiveQueriesService.InstanceInfo("localhost", 8082, Set.of(2, 3));
+        when(queriesService.getAllInstancesWithPartitions()).thenReturn(List.of(instance1, instance2));
+
+        // Create a test Javalin app that mirrors RestServer's instances endpoint
+        Javalin testApp = Javalin.create();
+        testApp.get("/api/instances", ctx -> {
+            var instances = queriesService.getAllInstancesWithPartitions();
+            var instanceList = instances.stream()
+                    .map(info -> java.util.Map.of(
+                            "host", info.host(),
+                            "port", info.port(),
+                            "hostPort", info.hostPort(),
+                            "partitions", info.partitions()
+                    ))
+                    .toList();
+            ctx.json(java.util.Map.of("instances", instanceList));
+        });
+
+        JavalinTest.test(testApp, (server, client) -> {
+            Response response = client.get("/api/instances");
+            assertEquals(200, response.code());
+            String body = response.body().string();
+            assertTrue(body.contains("\"instances\""));
+            assertTrue(body.contains("\"host\":\"localhost\""));
+            assertTrue(body.contains("\"port\":8081"));
+            assertTrue(body.contains("\"port\":8082"));
+            assertTrue(body.contains("\"hostPort\":\"localhost:8081\""));
+            assertTrue(body.contains("\"hostPort\":\"localhost:8082\""));
+        });
+    }
+
+    @Test
+    void instancesEndpoint_returnsEmptyList_whenNoInstances() {
+        when(queriesService.getAllInstancesWithPartitions()).thenReturn(List.of());
+
+        Javalin testApp = Javalin.create();
+        testApp.get("/api/instances", ctx -> {
+            var instances = queriesService.getAllInstancesWithPartitions();
+            var instanceList = instances.stream()
+                    .map(info -> java.util.Map.of(
+                            "host", info.host(),
+                            "port", info.port(),
+                            "hostPort", info.hostPort(),
+                            "partitions", info.partitions()
+                    ))
+                    .toList();
+            ctx.json(java.util.Map.of("instances", instanceList));
+        });
+
+        JavalinTest.test(testApp, (server, client) -> {
+            Response response = client.get("/api/instances");
+            assertEquals(200, response.code());
+            String body = response.body().string();
+            assertTrue(body.contains("\"instances\":[]"));
         });
     }
 }

@@ -79,7 +79,7 @@ public class RestServer {
      *
      * Endpoints:
      * - GET /api/health - Health check
-     * - GET /api/instances - List all Streams instances (TODO: 5.4)
+     * - GET /api/instances - List all Streams instances with partition assignments
      * - GET /api/sessions - List all session IDs (TODO: 5.5)
      * - GET /api/sessions/{sessionId} - Get session state (TODO: 5.6)
      * - GET /api/sessions/{sessionId}/stream - SSE stream (TODO: Phase 6)
@@ -92,6 +92,9 @@ public class RestServer {
 
         // Health check endpoint
         app.get("/api/health", this::handleHealth);
+
+        // Instances endpoint
+        app.get("/api/instances", this::handleInstances);
     }
 
     /**
@@ -119,6 +122,27 @@ public class RestServer {
                 "status", "ok",
                 "instance", instance
         ));
+    }
+
+    /**
+     * Handles GET /api/instances requests.
+     *
+     * Returns a list of all Kafka Streams instances with their host:port
+     * and partition assignments.
+     */
+    private void handleInstances(Context ctx) {
+        var instances = queriesService.getAllInstancesWithPartitions();
+
+        var instanceList = instances.stream()
+                .map(info -> java.util.Map.of(
+                        "host", info.host(),
+                        "port", info.port(),
+                        "hostPort", info.hostPort(),
+                        "partitions", info.partitions()
+                ))
+                .toList();
+
+        ctx.json(java.util.Map.of("instances", instanceList));
     }
 
     /**

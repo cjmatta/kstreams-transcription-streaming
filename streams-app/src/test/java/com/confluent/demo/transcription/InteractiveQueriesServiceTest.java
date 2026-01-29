@@ -15,6 +15,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import org.apache.kafka.common.TopicPartition;
+
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -227,5 +229,76 @@ class InteractiveQueriesServiceTest {
     @Test
     void getHostInfo_returnsConfiguredHostInfo() {
         assertEquals(localHostInfo, service.getHostInfo());
+    }
+
+    @Test
+    void getAllInstancesWithPartitions_returnsInstancesWithPartitions() {
+        HostInfo host1 = new HostInfo("localhost", 8081);
+        HostInfo host2 = new HostInfo("localhost", 8082);
+
+        Set<TopicPartition> partitions1 = Set.of(
+                new TopicPartition(StreamsConfigBuilder.TOPIC_NAME, 0),
+                new TopicPartition(StreamsConfigBuilder.TOPIC_NAME, 1)
+        );
+        Set<TopicPartition> partitions2 = Set.of(
+                new TopicPartition(StreamsConfigBuilder.TOPIC_NAME, 2),
+                new TopicPartition(StreamsConfigBuilder.TOPIC_NAME, 3)
+        );
+
+        StreamsMetadata metadata1 = mock(StreamsMetadata.class);
+        StreamsMetadata metadata2 = mock(StreamsMetadata.class);
+        when(metadata1.hostInfo()).thenReturn(host1);
+        when(metadata1.topicPartitions()).thenReturn(partitions1);
+        when(metadata2.hostInfo()).thenReturn(host2);
+        when(metadata2.topicPartitions()).thenReturn(partitions2);
+
+        when(streams.streamsMetadataForStore(StreamsConfigBuilder.STATE_STORE_NAME))
+                .thenReturn(List.of(metadata1, metadata2));
+
+        List<InteractiveQueriesService.InstanceInfo> result = service.getAllInstancesWithPartitions();
+
+        assertEquals(2, result.size());
+
+        var info1 = result.stream().filter(i -> i.port() == 8081).findFirst().orElseThrow();
+        assertEquals("localhost", info1.host());
+        assertEquals(8081, info1.port());
+        assertEquals("localhost:8081", info1.hostPort());
+        assertEquals(Set.of(0, 1), info1.partitions());
+
+        var info2 = result.stream().filter(i -> i.port() == 8082).findFirst().orElseThrow();
+        assertEquals("localhost", info2.host());
+        assertEquals(8082, info2.port());
+        assertEquals("localhost:8082", info2.hostPort());
+        assertEquals(Set.of(2, 3), info2.partitions());
+    }
+
+    @Test
+    void getAllInstancesWithPartitions_filtersNonTopicPartitions() {
+        HostInfo host = new HostInfo("localhost", 8081);
+
+        // Include a partition from a different topic (internal changelog)
+        Set<TopicPartition> partitions = Set.of(
+                new TopicPartition(StreamsConfigBuilder.TOPIC_NAME, 0),
+                new TopicPartition("transcription-streams-transcription-store-changelog", 0)
+        );
+
+        StreamsMetadata metadata = mock(StreamsMetadata.class);
+        when(metadata.hostInfo()).thenReturn(host);
+        when(metadata.topicPartitions()).thenReturn(partitions);
+
+        when(streams.streamsMetadataForStore(StreamsConfigBuilder.STATE_STORE_NAME))
+                .thenReturn(List.of(metadata));
+
+        List<InteractiveQueriesService.InstanceInfo> result = service.getAllInstancesWithPartitions();
+
+        assertEquals(1, result.size());
+        // Only the transcription-segments partition should be included
+        assertEquals(Set.of(0), result.get(0).partitions());
+    }
+
+    @Test
+    void instanceInfo_hostPortReturnsCorrectFormat() {
+        var info = new InteractiveQueriesService.InstanceInfo("192.168.1.100", 9092, Set.of(0, 1, 2));
+        assertEquals("192.168.1.100:9092", info.hostPort());
     }
 }

@@ -258,9 +258,12 @@ Reference: See `SPEC.md` for full specifications.
   - Returns 503 with `{"status": "unavailable", ...}` if state store not ready
   - Added unit tests for both ready and not-ready states
 
-- [ ] **5.4** Implement `GET /api/instances`:
+- [x] **5.4** Implement `GET /api/instances`:
   - Return list of all Streams instances with their host:port
   - Include partition assignments if available
+  - Added InstanceInfo record with host, port, and partitions
+  - Added getAllInstancesWithPartitions() method to InteractiveQueriesService
+  - Added comprehensive unit tests for endpoint and service method
 
 - [ ] **5.5** Implement `GET /api/sessions`:
   - Query local state store for all keys

@@ -16,6 +16,8 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Service for Interactive Queries against the Kafka Streams state store.
@@ -134,6 +136,53 @@ public class InteractiveQueriesService {
         List<HostInfo> instances = new ArrayList<>();
         for (StreamsMetadata metadata : allMetadata) {
             instances.add(metadata.hostInfo());
+        }
+
+        if (instances.isEmpty()) {
+            log.warn("No instances found for store {}", StreamsConfigBuilder.STATE_STORE_NAME);
+        }
+
+        return instances;
+    }
+
+    /**
+     * Record containing information about a Streams instance including partition assignments.
+     *
+     * @param host       The host name
+     * @param port       The port number
+     * @param partitions Set of partition numbers assigned to this instance
+     */
+    public record InstanceInfo(String host, int port, Set<Integer> partitions) {
+        /**
+         * Returns the host:port string.
+         *
+         * @return host:port format
+         */
+        public String hostPort() {
+            return host + ":" + port;
+        }
+    }
+
+    /**
+     * Returns all Kafka Streams instances with their partition assignments.
+     *
+     * Provides detailed information about each instance including which partitions
+     * it owns for the transcription state store.
+     *
+     * @return List of InstanceInfo for all instances
+     */
+    public List<InstanceInfo> getAllInstancesWithPartitions() {
+        Collection<StreamsMetadata> allMetadata =
+                streams.streamsMetadataForStore(StreamsConfigBuilder.STATE_STORE_NAME);
+
+        List<InstanceInfo> instances = new ArrayList<>();
+        for (StreamsMetadata metadata : allMetadata) {
+            HostInfo info = metadata.hostInfo();
+            Set<Integer> partitions = metadata.topicPartitions().stream()
+                    .filter(tp -> tp.topic().equals(StreamsConfigBuilder.TOPIC_NAME))
+                    .map(tp -> tp.partition())
+                    .collect(Collectors.toSet());
+            instances.add(new InstanceInfo(info.host(), info.port(), partitions));
         }
 
         if (instances.isEmpty()) {
