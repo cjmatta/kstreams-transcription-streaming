@@ -327,9 +327,12 @@ Reference: See `SPEC.md` for full specifications.
   - Updated StreamsApp to create and wire up SseManager and StateStoreListener
   - Handles not-ready (sends error event and closes), remote (sends redirect event), and local (sends connected event with initial state) cases
 
-- [ ] **6.4** Handle SSE client disconnection:
+- [x] **6.4** Handle SSE client disconnection:
   - Remove from SseManager
   - Clean up resources
+  - Already implemented in RestServer.handleSessionStream() via client.onClose() callback
+  - SseManager.removeConnection() cleans up client and removes empty session entries
+  - Comprehensive unit tests exist in SseManagerTest (18 tests pass)
 
 - [ ] **6.5** Test SSE: use curl or browser to connect, verify events stream
 
