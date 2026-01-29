@@ -80,7 +80,7 @@ public class RestServer {
      * Endpoints:
      * - GET /api/health - Health check
      * - GET /api/instances - List all Streams instances with partition assignments
-     * - GET /api/sessions - List all session IDs (TODO: 5.5)
+     * - GET /api/sessions - List all session IDs (locally-owned)
      * - GET /api/sessions/{sessionId} - Get session state (TODO: 5.6)
      * - GET /api/sessions/{sessionId}/stream - SSE stream (TODO: Phase 6)
      */
@@ -95,6 +95,9 @@ public class RestServer {
 
         // Instances endpoint
         app.get("/api/instances", this::handleInstances);
+
+        // Sessions endpoint
+        app.get("/api/sessions", this::handleSessions);
     }
 
     /**
@@ -143,6 +146,27 @@ public class RestServer {
                 .toList();
 
         ctx.json(java.util.Map.of("instances", instanceList));
+    }
+
+    /**
+     * Handles GET /api/sessions requests.
+     *
+     * Returns a list of all session IDs from the local state store.
+     * Note: For simplicity, this only returns locally-owned sessions.
+     */
+    private void handleSessions(Context ctx) {
+        if (!queriesService.isReady()) {
+            log.warn("Sessions request failed: state store not ready");
+            ctx.status(503);
+            ctx.json(java.util.Map.of(
+                    "error", "State store not ready",
+                    "sessions", java.util.List.of()
+            ));
+            return;
+        }
+
+        var sessionIds = queriesService.getAllSessionIds();
+        ctx.json(java.util.Map.of("sessions", sessionIds));
     }
 
     /**

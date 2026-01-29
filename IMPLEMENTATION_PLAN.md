@@ -265,10 +265,12 @@ Reference: See `SPEC.md` for full specifications.
   - Added getAllInstancesWithPartitions() method to InteractiveQueriesService
   - Added comprehensive unit tests for endpoint and service method
 
-- [ ] **5.5** Implement `GET /api/sessions`:
+- [x] **5.5** Implement `GET /api/sessions`:
   - Query local state store for all keys
   - Return list of session IDs
   - Note: For simplicity, only return locally-owned sessions (or aggregate from all instances)
+  - Added handleSessions() method with 503 response when not ready
+  - Added 3 unit tests: sessions returned, empty list, 503 when not ready
 
 - [ ] **5.6** Implement `GET /api/sessions/{sessionId}`:
   - Query state store for the session

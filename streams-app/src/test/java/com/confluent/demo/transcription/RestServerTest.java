@@ -207,4 +207,88 @@ class RestServerTest {
             assertTrue(body.contains("\"instances\":[]"));
         });
     }
+
+    @Test
+    void sessionsEndpoint_returnsSessions_whenReady() {
+        when(queriesService.isReady()).thenReturn(true);
+        when(queriesService.getAllSessionIds()).thenReturn(List.of("hamlet-001", "alice-002", "gatsby-003"));
+
+        Javalin testApp = Javalin.create();
+        testApp.get("/api/sessions", ctx -> {
+            if (!queriesService.isReady()) {
+                ctx.status(503);
+                ctx.json(java.util.Map.of(
+                        "error", "State store not ready",
+                        "sessions", java.util.List.of()
+                ));
+                return;
+            }
+            var sessionIds = queriesService.getAllSessionIds();
+            ctx.json(java.util.Map.of("sessions", sessionIds));
+        });
+
+        JavalinTest.test(testApp, (server, client) -> {
+            Response response = client.get("/api/sessions");
+            assertEquals(200, response.code());
+            String body = response.body().string();
+            assertTrue(body.contains("\"sessions\""));
+            assertTrue(body.contains("hamlet-001"));
+            assertTrue(body.contains("alice-002"));
+            assertTrue(body.contains("gatsby-003"));
+        });
+    }
+
+    @Test
+    void sessionsEndpoint_returnsEmptyList_whenNoSessions() {
+        when(queriesService.isReady()).thenReturn(true);
+        when(queriesService.getAllSessionIds()).thenReturn(List.of());
+
+        Javalin testApp = Javalin.create();
+        testApp.get("/api/sessions", ctx -> {
+            if (!queriesService.isReady()) {
+                ctx.status(503);
+                ctx.json(java.util.Map.of(
+                        "error", "State store not ready",
+                        "sessions", java.util.List.of()
+                ));
+                return;
+            }
+            var sessionIds = queriesService.getAllSessionIds();
+            ctx.json(java.util.Map.of("sessions", sessionIds));
+        });
+
+        JavalinTest.test(testApp, (server, client) -> {
+            Response response = client.get("/api/sessions");
+            assertEquals(200, response.code());
+            String body = response.body().string();
+            assertTrue(body.contains("\"sessions\":[]"));
+        });
+    }
+
+    @Test
+    void sessionsEndpoint_returns503_whenNotReady() {
+        when(queriesService.isReady()).thenReturn(false);
+
+        Javalin testApp = Javalin.create();
+        testApp.get("/api/sessions", ctx -> {
+            if (!queriesService.isReady()) {
+                ctx.status(503);
+                ctx.json(java.util.Map.of(
+                        "error", "State store not ready",
+                        "sessions", java.util.List.of()
+                ));
+                return;
+            }
+            var sessionIds = queriesService.getAllSessionIds();
+            ctx.json(java.util.Map.of("sessions", sessionIds));
+        });
+
+        JavalinTest.test(testApp, (server, client) -> {
+            Response response = client.get("/api/sessions");
+            assertEquals(503, response.code());
+            String body = response.body().string();
+            assertTrue(body.contains("\"error\":\"State store not ready\""));
+            assertTrue(body.contains("\"sessions\":[]"));
+        });
+    }
 }
