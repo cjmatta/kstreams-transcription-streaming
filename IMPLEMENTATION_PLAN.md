@@ -119,7 +119,8 @@ Reference: See `SPEC.md` for full specifications.
   SCHEMA_REGISTRY_API_SECRET=op://Employee/transcription-demo/sr-api-secret
   ```
 
-- [ ] **1.6** Update application config to read from environment variables (no gradle.properties secrets)
+- [x] **1.6** Update application config to read from environment variables (no gradle.properties secrets)
+  - Created KafkaConfig utility class in streams-app module
 
 ## Phase 2: Data Models & Schema Registry
 
