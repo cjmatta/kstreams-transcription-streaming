@@ -229,7 +229,11 @@ Reference: See `SPEC.md` for full specifications.
   - Uses picocli for CLI args (--port, --host, --state-dir)
   - Includes state listener and uncaught exception handler for resilience
 
-- [ ] **4.5** Test streams app: run and verify state store populated (via logging or debugger)
+- [x] **4.5** Test streams app: run and verify state store populated (via logging or debugger)
+  - Unit tests with TopologyTestDriver verify state store population
+  - Added logging to TranscriptionTopology aggregator for session progress
+  - All 4 topology tests pass: aggregation, multi-segment, session isolation, null handling
+  - Manual testing requires 1Password authentication: `op run --env-file=.env.template -- ./gradlew :streams-app:run`
 
 ## Phase 5: Interactive Queries REST API
 

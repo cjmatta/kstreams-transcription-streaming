@@ -67,10 +67,17 @@ public final class TranscriptionTopology {
                         (sessionId, segment, currentState) -> {
                             if (currentState == null) {
                                 // First segment for this session - initialize state
+                                log.info("New session started: {} (source: {})",
+                                        sessionId, segment.textSource());
                                 return TranscriptionState.initial(sessionId, segment.textSource())
                                         .addSegment(segment);
                             }
-                            return currentState.addSegment(segment);
+                            TranscriptionState newState = currentState.addSegment(segment);
+                            if (newState.segmentCount() % 10 == 0) {
+                                log.info("Session {} progress: {} segments, {} chars",
+                                        sessionId, newState.segmentCount(), newState.fullText().length());
+                            }
+                            return newState;
                         },
 
                         // Materialized view configuration
