@@ -212,12 +212,13 @@ Reference: See `SPEC.md` for full specifications.
   - Added constants for APPLICATION_ID, STATE_STORE_NAME, TOPIC_NAME
   - Added unit tests for builder methods
 
-- [ ] **4.3** Create `TranscriptionTopology` class:
+- [x] **4.3** Create `TranscriptionTopology` class:
   - Build Kafka Streams topology
   - Read from `transcription-segments` topic
   - GroupByKey (sessionId is already the key)
   - Aggregate into TranscriptionState
   - Materialize as `transcription-store`
+  - Added comprehensive unit tests using TopologyTestDriver
 
 - [ ] **4.4** Create `StreamsApp` main class (minimal, no REST yet):
   - Initialize KafkaStreams with topology
