@@ -203,11 +203,14 @@ Reference: See `SPEC.md` for full specifications.
   - Application plugin with main class
   - Also added: picocli, okhttp for proxying, kafka-streams-test-utils
 
-- [ ] **4.2** Create `StreamsConfig` utility class:
+- [x] **4.2** Create `StreamsConfig` utility class:
   - Load config from gradle.properties or environment variables
   - Configure: application.id, bootstrap.servers, security, SerDes
   - Set `num.standby.replicas=1`
   - Accept instance-specific overrides (port, state.dir)
+  - Created StreamsConfigBuilder with fluent API for instance-specific config
+  - Added constants for APPLICATION_ID, STATE_STORE_NAME, TOPIC_NAME
+  - Added unit tests for builder methods
 
 - [ ] **4.3** Create `TranscriptionTopology` class:
   - Build Kafka Streams topology
