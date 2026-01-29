@@ -1,83 +1,106 @@
 package com.confluent.demo.transcription.model;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import org.apache.kafka.common.serialization.Deserializer;
+import io.confluent.kafka.streams.serdes.json.KafkaJsonSchemaSerde;
 import org.apache.kafka.common.serialization.Serde;
-import org.apache.kafka.common.serialization.Serializer;
 
-import java.io.IOException;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
- * A generic JSON Serde using Jackson for serialization/deserialization.
- * This is used for the KTable state store values.
+ * Factory for creating Confluent JSON Schema Serdes that integrate with Schema Registry.
  *
- * @param <T> The type to serialize/deserialize
+ * These serdes validate messages against registered JSON schemas and support schema evolution.
  */
-public class JsonSerde<T> implements Serde<T> {
+public final class JsonSerde {
 
-    private final ObjectMapper objectMapper;
-    private final Class<T> type;
-
-    public JsonSerde(Class<T> type) {
-        this.objectMapper = new ObjectMapper();
-        this.type = type;
-    }
-
-    public JsonSerde(Class<T> type, ObjectMapper objectMapper) {
-        this.objectMapper = objectMapper;
-        this.type = type;
-    }
-
-    @Override
-    public Serializer<T> serializer() {
-        return new JsonSerializer();
-    }
-
-    @Override
-    public Deserializer<T> deserializer() {
-        return new JsonDeserializer();
-    }
-
-    private class JsonSerializer implements Serializer<T> {
-        @Override
-        public byte[] serialize(String topic, T data) {
-            if (data == null) {
-                return null;
-            }
-            try {
-                return objectMapper.writeValueAsBytes(data);
-            } catch (JsonProcessingException e) {
-                throw new RuntimeException("Failed to serialize " + type.getSimpleName(), e);
-            }
-        }
-    }
-
-    private class JsonDeserializer implements Deserializer<T> {
-        @Override
-        public T deserialize(String topic, byte[] data) {
-            if (data == null || data.length == 0) {
-                return null;
-            }
-            try {
-                return objectMapper.readValue(data, type);
-            } catch (IOException e) {
-                throw new RuntimeException("Failed to deserialize " + type.getSimpleName(), e);
-            }
-        }
+    private JsonSerde() {
+        // Utility class
     }
 
     /**
-     * Creates a Serde for TranscriptionSegment.
+     * Creates a configured Serde for TranscriptionSegment.
+     *
+     * @param schemaRegistryUrl Schema Registry URL
+     * @param apiKey Schema Registry API key
+     * @param apiSecret Schema Registry API secret
+     * @param isKey true if this serde is for keys, false for values
+     * @return Configured Serde
      */
-    public static JsonSerde<TranscriptionSegment> transcriptionSegmentSerde() {
-        return new JsonSerde<>(TranscriptionSegment.class);
+    public static Serde<TranscriptionSegment> transcriptionSegmentSerde(
+            String schemaRegistryUrl,
+            String apiKey,
+            String apiSecret,
+            boolean isKey) {
+        return createSerde(TranscriptionSegment.class, schemaRegistryUrl, apiKey, apiSecret, isKey);
     }
 
     /**
-     * Creates a Serde for TranscriptionState.
+     * Creates a configured Serde for TranscriptionState (used in KTable).
+     *
+     * @param schemaRegistryUrl Schema Registry URL
+     * @param apiKey Schema Registry API key
+     * @param apiSecret Schema Registry API secret
+     * @param isKey true if this serde is for keys, false for values
+     * @return Configured Serde
      */
-    public static JsonSerde<TranscriptionState> transcriptionStateSerde() {
-        return new JsonSerde<>(TranscriptionState.class);
+    public static Serde<TranscriptionState> transcriptionStateSerde(
+            String schemaRegistryUrl,
+            String apiKey,
+            String apiSecret,
+            boolean isKey) {
+        return createSerde(TranscriptionState.class, schemaRegistryUrl, apiKey, apiSecret, isKey);
+    }
+
+    /**
+     * Creates a configured KafkaJsonSchemaSerde for the given type.
+     *
+     * @param type The class type to serialize/deserialize
+     * @param schemaRegistryUrl Schema Registry URL
+     * @param apiKey Schema Registry API key
+     * @param apiSecret Schema Registry API secret
+     * @param isKey true if this serde is for keys, false for values
+     * @param <T> The type parameter
+     * @return Configured Serde
+     */
+    public static <T> Serde<T> createSerde(
+            Class<T> type,
+            String schemaRegistryUrl,
+            String apiKey,
+            String apiSecret,
+            boolean isKey) {
+
+        Map<String, Object> config = new HashMap<>();
+        config.put("schema.registry.url", schemaRegistryUrl);
+        config.put("basic.auth.credentials.source", "USER_INFO");
+        config.put("basic.auth.user.info", apiKey + ":" + apiSecret);
+        config.put("json.value.type", type);
+        config.put("auto.register.schemas", true);
+
+        KafkaJsonSchemaSerde<T> serde = new KafkaJsonSchemaSerde<>(type);
+        serde.configure(config, isKey);
+
+        return serde;
+    }
+
+    /**
+     * Creates Serde configuration map for use with Kafka Streams.
+     * Use this when configuring serdes via StreamsConfig.
+     *
+     * @param schemaRegistryUrl Schema Registry URL
+     * @param apiKey Schema Registry API key
+     * @param apiSecret Schema Registry API secret
+     * @return Configuration map
+     */
+    public static Map<String, Object> serdeConfig(
+            String schemaRegistryUrl,
+            String apiKey,
+            String apiSecret) {
+
+        Map<String, Object> config = new HashMap<>();
+        config.put("schema.registry.url", schemaRegistryUrl);
+        config.put("basic.auth.credentials.source", "USER_INFO");
+        config.put("basic.auth.user.info", apiKey + ":" + apiSecret);
+        config.put("auto.register.schemas", true);
+        return config;
     }
 }

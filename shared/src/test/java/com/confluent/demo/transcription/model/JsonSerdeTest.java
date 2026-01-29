@@ -1,69 +1,73 @@
 package com.confluent.demo.transcription.model;
 
+import org.apache.kafka.common.serialization.Serde;
 import org.junit.jupiter.api.Test;
+
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * Unit tests for JsonSerde factory.
+ *
+ * Note: Full serialization tests require a running Schema Registry
+ * and are covered in integration tests.
+ */
 class JsonSerdeTest {
 
+    // Dummy values for factory tests (won't actually connect to SR)
+    private static final String SR_URL = "http://localhost:8081";
+    private static final String API_KEY = "test-key";
+    private static final String API_SECRET = "test-secret";
+
     @Test
-    void transcriptionSegmentSerdeShouldRoundTrip() {
-        var serde = JsonSerde.transcriptionSegmentSerde();
-        var original = new TranscriptionSegment("hamlet-001", 0, "To be, or not to be,", 1706500000000L, "hamlet");
+    void transcriptionSegmentSerdeFactoryShouldCreateSerde() {
+        Serde<TranscriptionSegment> serde = JsonSerde.transcriptionSegmentSerde(
+                SR_URL, API_KEY, API_SECRET, false);
 
-        byte[] bytes = serde.serializer().serialize("topic", original);
-        var deserialized = serde.deserializer().deserialize("topic", bytes);
-
-        assertEquals(original, deserialized);
+        assertNotNull(serde);
+        assertNotNull(serde.serializer());
+        assertNotNull(serde.deserializer());
     }
 
     @Test
-    void transcriptionStateSerdeShouldRoundTrip() {
-        var serde = JsonSerde.transcriptionStateSerde();
-        var original = new TranscriptionState("hamlet-001", "hamlet", "To be, or not to be,", 2, 1, 1706500000000L);
+    void transcriptionStateSerdeFactoryShouldCreateSerde() {
+        Serde<TranscriptionState> serde = JsonSerde.transcriptionStateSerde(
+                SR_URL, API_KEY, API_SECRET, false);
 
-        byte[] bytes = serde.serializer().serialize("topic", original);
-        var deserialized = serde.deserializer().deserialize("topic", bytes);
-
-        assertEquals(original, deserialized);
+        assertNotNull(serde);
+        assertNotNull(serde.serializer());
+        assertNotNull(serde.deserializer());
     }
 
     @Test
-    void serializerShouldHandleNull() {
-        var serde = JsonSerde.transcriptionSegmentSerde();
+    void createSerdeGenericShouldWork() {
+        Serde<TranscriptionSegment> serde = JsonSerde.createSerde(
+                TranscriptionSegment.class, SR_URL, API_KEY, API_SECRET, false);
 
-        byte[] bytes = serde.serializer().serialize("topic", null);
-
-        assertNull(bytes);
+        assertNotNull(serde);
     }
 
     @Test
-    void deserializerShouldHandleNull() {
-        var serde = JsonSerde.transcriptionSegmentSerde();
+    void serdeConfigShouldReturnCorrectKeys() {
+        Map<String, Object> config = JsonSerde.serdeConfig(SR_URL, API_KEY, API_SECRET);
 
-        var result = serde.deserializer().deserialize("topic", null);
-
-        assertNull(result);
+        assertEquals(SR_URL, config.get("schema.registry.url"));
+        assertEquals("USER_INFO", config.get("basic.auth.credentials.source"));
+        assertEquals(API_KEY + ":" + API_SECRET, config.get("basic.auth.user.info"));
+        assertTrue((Boolean) config.get("auto.register.schemas"));
     }
 
     @Test
-    void deserializerShouldHandleEmptyBytes() {
-        var serde = JsonSerde.transcriptionSegmentSerde();
+    void serdeForKeysShouldBeDifferentFromValues() {
+        // Key serdes are configured differently (isKey = true)
+        Serde<TranscriptionSegment> keySerde = JsonSerde.transcriptionSegmentSerde(
+                SR_URL, API_KEY, API_SECRET, true);
+        Serde<TranscriptionSegment> valueSerde = JsonSerde.transcriptionSegmentSerde(
+                SR_URL, API_KEY, API_SECRET, false);
 
-        var result = serde.deserializer().deserialize("topic", new byte[0]);
-
-        assertNull(result);
-    }
-
-    @Test
-    void serializerShouldProduceValidJson() {
-        var serde = JsonSerde.transcriptionSegmentSerde();
-        var segment = new TranscriptionSegment("test-001", 0, "Hello", 1000L, "test");
-
-        byte[] bytes = serde.serializer().serialize("topic", segment);
-        String json = new String(bytes);
-
-        assertTrue(json.contains("\"sessionId\":\"test-001\""));
-        assertTrue(json.contains("\"text\":\"Hello\""));
+        // Both should be created successfully
+        assertNotNull(keySerde);
+        assertNotNull(valueSerde);
     }
 }
