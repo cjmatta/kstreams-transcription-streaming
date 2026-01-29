@@ -35,7 +35,10 @@ INSTRUCTIONS:
 1. Read SPEC.md thoroughly to understand the project requirements
 2. Read IMPLEMENTATION_PLAN.md to see all tasks and their status
 3. Read CLAUDE.md for project conventions and coding standards
-4. Find the FIRST UNCHECKED task ([ ]) - work on tasks in order
+4. Scan the ENTIRE implementation plan from Phase 0 to find the FIRST UNCHECKED task ([ ])
+   - Start from the TOP of the file, not from where you left off
+   - If Phase 3 has an unchecked task, do NOT skip to Phase 4
+   - The first [ ] in the file is your task, regardless of phase
 5. Complete ONLY THAT ONE TASK:
    - Write the necessary code
    - Write tests if applicable
