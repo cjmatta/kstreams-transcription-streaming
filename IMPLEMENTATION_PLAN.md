@@ -422,12 +422,13 @@ Reference: See `SPEC.md` for full specifications.
 
 ## Phase 8: Demo Scripts
 
-- [ ] **8.1** Create `scripts/start-streams.sh`:
+- [x] **8.1** Create `scripts/start-streams.sh`:
   - Accept instance number (1, 2, or 3) as argument
   - Set appropriate port and state.dir
   - Use `op run --env-file=.env.template` to inject secrets
   - Run streams-app with correct config
   - Example: `./start-streams.sh 1` starts on port 8081
+  - Created with validation, helpful error messages, and usage instructions
 
 - [ ] **8.2** Create `scripts/start-producer.sh`:
   - Accept number of sessions as argument (default: 6)
