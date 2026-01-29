@@ -30,6 +30,7 @@ dependencies {
     testImplementation("org.apache.kafka:kafka-streams-test-utils:3.6.1")
     testImplementation("org.mockito:mockito-core:5.8.0")
     testImplementation("org.mockito:mockito-junit-jupiter:5.8.0")
+    testImplementation("io.javalin:javalin-testtools:6.1.3")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 

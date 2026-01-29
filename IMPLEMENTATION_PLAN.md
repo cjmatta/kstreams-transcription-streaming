@@ -246,10 +246,12 @@ Reference: See `SPEC.md` for full specifications.
   - Also added: `isLocal(sessionId)`, `isReady()`, `getHostInfo()` helper methods
   - Added comprehensive unit tests with Mockito mocking
 
-- [ ] **5.2** Create `RestServer` class using Javalin:
+- [x] **5.2** Create `RestServer` class using Javalin:
   - Constructor takes port and InteractiveQueriesService
   - Start/stop methods
   - CORS enabled for local development
+  - Added javalin-testtools test dependency
+  - Added unit tests for RestServer
 
 - [ ] **5.3** Implement `GET /api/health`:
   - Return `{"status": "ok", "instance": "<host:port>"}`
