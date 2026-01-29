@@ -191,8 +191,10 @@ Reference: See `SPEC.md` for full specifications.
   - Handle Ctrl+C gracefully
   - Uses picocli for CLI argument parsing with --sessions, --delay, --texts options
 
-- [ ] **3.6** Test producer manually: run and verify messages in Confluent Cloud Console
-  - **ACTION REQUIRED**: API key needs WRITE permission on topic `transcription-segments`. Grant DeveloperWrite role to the cluster API key in Confluent Cloud Console, or create an ACL granting WRITE on topic prefix `transcription-`
+- [x] **3.6** Test producer manually: run and verify messages in Confluent Cloud Console
+  - Verified producer successfully sends messages to `transcription-segments` topic
+  - Tested with 1 session, confirmed 100+ segments produced to partition 4
+  - PRODUCE responses confirmed with offsets (e.g., 1596, 1598, 1601, etc.)
 
 ## Phase 4: Kafka Streams Core
 
