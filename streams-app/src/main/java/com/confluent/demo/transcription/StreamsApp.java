@@ -3,6 +3,7 @@ package com.confluent.demo.transcription;
 import org.apache.kafka.streams.KafkaStreams;
 import org.apache.kafka.streams.Topology;
 import org.apache.kafka.streams.errors.StreamsUncaughtExceptionHandler;
+import org.apache.kafka.streams.state.HostInfo;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import picocli.CommandLine;
@@ -89,9 +90,17 @@ public class StreamsApp implements Callable<Integer> {
             return StreamsUncaughtExceptionHandler.StreamThreadExceptionResponse.SHUTDOWN_APPLICATION;
         });
 
+        // Create Interactive Queries service and REST server
+        HostInfo hostInfo = new HostInfo(host, port);
+        InteractiveQueriesService queriesService = new InteractiveQueriesService(streams, hostInfo);
+        RestServer restServer = new RestServer(port, queriesService);
+
         // Add shutdown hook for graceful Ctrl+C handling
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-            log.info("Shutdown signal received, closing Kafka Streams...");
+            log.info("Shutdown signal received...");
+            log.info("Stopping REST server...");
+            restServer.stop();
+            log.info("Closing Kafka Streams...");
             streams.close();
             shutdownLatch.countDown();
         }));
@@ -102,6 +111,10 @@ public class StreamsApp implements Callable<Integer> {
             log.info("Kafka Streams started, application ID: {}", StreamsConfigBuilder.APPLICATION_ID);
             log.info("State store: {}", StreamsConfigBuilder.STATE_STORE_NAME);
             log.info("Topic: {}", StreamsConfigBuilder.TOPIC_NAME);
+
+            // Start the REST server for Interactive Queries
+            restServer.start();
+            log.info("REST API available at http://{}:{}/api/", host, port);
 
             // Block until shutdown
             shutdownLatch.await();
@@ -114,6 +127,7 @@ public class StreamsApp implements Callable<Integer> {
             return 1;
         } catch (Exception e) {
             log.error("Failed to start Kafka Streams: {}", e.getMessage(), e);
+            restServer.stop();
             return 1;
         }
     }

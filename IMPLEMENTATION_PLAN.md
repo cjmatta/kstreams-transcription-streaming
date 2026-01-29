@@ -279,10 +279,13 @@ Reference: See `SPEC.md` for full specifications.
   - Added handleSession() method with 503, 404, and 307 response handling
   - Added 4 unit tests: local found, 404 not found, 307 redirect, 503 not ready
 
-- [ ] **5.7** Update `StreamsApp` main class:
+- [x] **5.7** Update `StreamsApp` main class:
   - Accept command-line args for port and state.dir
   - Configure `application.server` property with host:port
   - Start RestServer after streams is running
+  - Added InteractiveQueriesService and RestServer initialization to call()
+  - RestServer starts after KafkaStreams.start() completes
+  - Graceful shutdown stops RestServer before closing Kafka Streams
 
 - [ ] **5.8** Test REST API: run 2 instances, query sessions from either
 
