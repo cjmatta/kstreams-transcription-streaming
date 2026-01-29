@@ -6,6 +6,9 @@ dependencies {
     // Shared data models
     implementation(project(":shared"))
 
+    // Web UI static resources
+    runtimeOnly(project(":web-ui"))
+
     // Kafka Streams
     implementation("org.apache.kafka:kafka-streams:3.6.1")
 

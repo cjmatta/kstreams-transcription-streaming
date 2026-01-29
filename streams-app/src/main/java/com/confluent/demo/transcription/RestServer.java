@@ -61,6 +61,13 @@ public class RestServer {
                 });
             });
 
+            // Serve static files from classpath /static/
+            config.staticFiles.add(staticConfig -> {
+                staticConfig.hostedPath = "/";
+                staticConfig.directory = "/static";
+                staticConfig.location = io.javalin.http.staticfiles.Location.CLASSPATH;
+            });
+
             // Request logging
             config.requestLogger.http((ctx, ms) -> {
                 log.debug("{} {} - {} ({}ms)",

@@ -408,7 +408,10 @@ Reference: See `SPEC.md` for full specifications.
   - Implemented setupButtonHandlers() and setupModalHandlers() for event handling
   - Modal supports Enter key to start, Escape to close, backdrop click to close
 
-- [ ] **7.7** Configure Javalin to serve static files from classpath `/static/`
+- [x] **7.7** Configure Javalin to serve static files from classpath `/static/`
+  - Added `runtimeOnly(project(":web-ui"))` dependency to streams-app
+  - Configured Javalin staticFiles with classpath location `/static/`
+  - Web UI served at root path `/` from streams-app REST server
 
 - [ ] **7.8** Test Web UI: open in browser, verify panels update in real-time
 
