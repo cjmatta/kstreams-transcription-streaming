@@ -1,0 +1,33 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "TranscriptionState",
+  "description": "Aggregated state of a transcription session stored in KTable",
+  "type": "object",
+  "properties": {
+    "sessionId": {
+      "type": "string",
+      "description": "Unique identifier for the transcription session"
+    },
+    "textSource": {
+      "type": "string",
+      "description": "Name of the source text (e.g., hamlet, alice)"
+    },
+    "fullText": {
+      "type": "string",
+      "description": "Concatenated text of all segments received so far"
+    },
+    "segmentCount": {
+      "type": "integer",
+      "description": "Total number of segments received"
+    },
+    "lastSegmentIndex": {
+      "type": "integer",
+      "description": "Index of the most recently received segment"
+    },
+    "lastUpdated": {
+      "type": "integer",
+      "description": "Unix timestamp (milliseconds) of the last update"
+    }
+  },
+  "required": ["sessionId", "textSource", "fullText", "segmentCount", "lastSegmentIndex", "lastUpdated"]
+}

@@ -3,14 +3,14 @@ plugins {
 }
 
 dependencies {
+    // Shared data models
+    implementation(project(":shared"))
+
     // Kafka Streams
     implementation("org.apache.kafka:kafka-streams:3.6.1")
 
     // Confluent JSON Schema SerDe
     implementation("io.confluent:kafka-streams-json-schema-serde:7.5.3")
-
-    // Jackson for JSON processing
-    implementation("com.fasterxml.jackson.core:jackson-databind:2.16.1")
 
     // Javalin for REST/SSE
     implementation("io.javalin:javalin:6.1.3")

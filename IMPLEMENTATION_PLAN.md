@@ -124,21 +124,33 @@ Reference: See `SPEC.md` for full specifications.
 
 ## Phase 2: Data Models & Schema Registry
 
-- [ ] **2.1** Create shared module or source set for data models
+- [x] **2.1** Create shared module or source set for data models
+  - Created `shared` module with `java-library` plugin
+  - Moved `KafkaConfig.java` to shared module
+  - Added shared module as dependency to producer and streams-app
 
-- [ ] **2.2** Create `TranscriptionSegment` record/class:
+- [x] **2.2** Create `TranscriptionSegment` record/class:
   - Fields: `sessionId`, `segmentIndex`, `text`, `timestamp`, `textSource`
   - Include Jackson annotations for JSON serialization
+  - Added factory method `create()` for convenience
+  - Added unit tests for serialization/deserialization
 
-- [ ] **2.3** Create `TranscriptionState` record/class:
-  - Fields: `sessionId`, `textSource`, `segments` (List), `lastUpdated`
-  - Include a method to add a segment and return new state
+- [x] **2.3** Create `TranscriptionState` record/class:
+  - Fields: `sessionId`, `textSource`, `fullText`, `segmentCount`, `lastSegmentIndex`, `lastUpdated`
+  - Includes `addSegment()` method that returns new immutable state
+  - Added `initial()` factory method for new sessions
+  - Added unit tests for serialization/deserialization and aggregation
 
-- [ ] **2.4** Create JSON Schema files in `src/main/resources/schemas/`:
+- [x] **2.4** Create JSON Schema files in `src/main/resources/schemas/`:
   - `transcription-segment.json`
   - `transcription-state.json`
+  - Both use JSON Schema draft-07
 
-- [ ] **2.5** Create custom Serdes for TranscriptionSegment and TranscriptionState using Jackson
+- [x] **2.5** Create custom Serdes for TranscriptionSegment and TranscriptionState using Jackson
+  - Created generic `JsonSerde<T>` class with Jackson serialization
+  - Factory methods: `transcriptionSegmentSerde()` and `transcriptionStateSerde()`
+  - Handles null values and empty byte arrays gracefully
+  - Added comprehensive unit tests
 
 ## Phase 3: Producer App
 
