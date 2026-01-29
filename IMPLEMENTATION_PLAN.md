@@ -192,7 +192,7 @@ Reference: See `SPEC.md` for full specifications.
   - Uses picocli for CLI argument parsing with --sessions, --delay, --texts options
 
 - [ ] **3.6** Test producer manually: run and verify messages in Confluent Cloud Console
-  - **ACTION REQUIRED**: Grant DeveloperWrite or ResourceOwner role to SR API key in Confluent Cloud Console
+  - **ACTION REQUIRED**: API key needs WRITE permission on topic `transcription-segments`. Grant DeveloperWrite role to the cluster API key in Confluent Cloud Console, or create an ACL granting WRITE on topic prefix `transcription-`
 
 ## Phase 4: Kafka Streams Core
 

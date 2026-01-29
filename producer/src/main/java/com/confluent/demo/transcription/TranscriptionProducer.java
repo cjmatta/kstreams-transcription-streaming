@@ -173,6 +173,9 @@ public class TranscriptionProducer implements Closeable {
         props.put(ProducerConfig.LINGER_MS_CONFIG, 5);
         props.put(ProducerConfig.BATCH_SIZE_CONFIG, 16384);
 
+        // Disable idempotence - requires cluster-level IdempotentWrite ACL which demo API key may not have
+        props.put(ProducerConfig.ENABLE_IDEMPOTENCE_CONFIG, false);
+
         return new KafkaProducer<>(props);
     }
 }
