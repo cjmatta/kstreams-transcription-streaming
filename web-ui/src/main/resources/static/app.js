@@ -2,7 +2,7 @@
  * Live Transcription Streaming Demo - Application Logic
  *
  * Task 7.4: Session Panel Component
- * Task 7.5: Instance Status Component (to be added)
+ * Task 7.5: Instance Status Component
  * Task 7.6: Main Application Logic (to be added)
  */
 
@@ -12,6 +12,8 @@
 const CONFIG = {
     // Known instance ports
     instancePorts: [8081, 8082, 8083],
+    // Instance status polling interval (ms)
+    instancePollInterval: 5000,
     // Reconnection settings
     reconnectDelay: 2000,      // Initial delay before reconnect (ms)
     maxReconnectDelay: 30000,  // Maximum delay between reconnects (ms)
@@ -41,6 +43,16 @@ const state = {
  * @property {number} reconnectAttempts
  * @property {number|null} reconnectTimeoutId
  * @property {string|null} servingInstance - The instance (port) serving this session
+ */
+
+/**
+ * Instance state object
+ * @typedef {Object} InstanceState
+ * @property {number} port
+ * @property {string} host
+ * @property {boolean} available - Whether the instance is responding
+ * @property {number[]} partitions - Partition numbers assigned to this instance
+ * @property {number} lastChecked - Timestamp of last status check
  */
 
 // ============================================================================
@@ -434,16 +446,137 @@ function extractInstancePort() {
 }
 
 // ============================================================================
-// PLACEHOLDER FUNCTIONS (to be implemented in Tasks 7.5 and 7.6)
+// INSTANCE STATUS COMPONENT (Task 7.5)
 // ============================================================================
 
 /**
- * Updates instance status indicators
- * TODO: Implement in Task 7.5
+ * Fetches instance status from a specific port
+ * @param {number} port - The port number to check
+ * @returns {Promise<InstanceState>} The instance state
  */
-function updateInstanceStatus() {
-    // Will poll /api/instances and update status bar
+async function fetchInstanceStatus(port) {
+    const instanceState = {
+        port: port,
+        host: window.location.hostname || 'localhost',
+        available: false,
+        partitions: [],
+        lastChecked: Date.now()
+    };
+
+    try {
+        // Build URL for the specific instance
+        const protocol = window.location.protocol;
+        const host = window.location.hostname || 'localhost';
+        const url = `${protocol}//${host}:${port}/api/instances`;
+
+        const response = await fetch(url, {
+            method: 'GET',
+            headers: { 'Accept': 'application/json' },
+            // Short timeout for status checks
+            signal: AbortSignal.timeout(3000)
+        });
+
+        if (response.ok) {
+            const instances = await response.json();
+            // Find this instance in the response
+            const thisInstance = instances.find(i => i.port === port);
+            if (thisInstance) {
+                instanceState.available = true;
+                instanceState.host = thisInstance.host || host;
+                instanceState.partitions = Array.isArray(thisInstance.partitions)
+                    ? thisInstance.partitions
+                    : [];
+            } else {
+                // Instance responded but didn't list itself - still mark available
+                instanceState.available = true;
+            }
+        }
+    } catch (err) {
+        // Instance not available (timeout, network error, etc.)
+        console.debug(`Instance :${port} not available:`, err.message);
+        instanceState.available = false;
+    }
+
+    return instanceState;
 }
+
+/**
+ * Updates the instance status indicator in the UI
+ * @param {InstanceState} instanceState - The instance state to display
+ */
+function updateInstanceStatusUI(instanceState) {
+    const instanceEl = document.querySelector(`.instance[data-port="${instanceState.port}"]`);
+    if (!instanceEl) return;
+
+    const statusDot = instanceEl.querySelector('.status-dot');
+    const portLabel = instanceEl.querySelector('.port');
+
+    if (statusDot) {
+        statusDot.classList.remove('connected', 'disconnected');
+        statusDot.classList.add(instanceState.available ? 'connected' : 'disconnected');
+        statusDot.title = instanceState.available
+            ? `Connected - ${instanceState.partitions.length} partitions`
+            : 'Disconnected';
+    }
+
+    if (portLabel) {
+        // Show partition count if available
+        if (instanceState.available && instanceState.partitions.length > 0) {
+            portLabel.textContent = `:${instanceState.port} (${instanceState.partitions.length}p)`;
+        } else {
+            portLabel.textContent = `:${instanceState.port}`;
+        }
+    }
+
+    // Update state
+    state.instances.set(instanceState.port, instanceState);
+}
+
+/**
+ * Polls all known instances and updates their status
+ */
+async function updateInstanceStatus() {
+    // Fetch status from all known instance ports in parallel
+    const statusPromises = CONFIG.instancePorts.map(port => fetchInstanceStatus(port));
+
+    try {
+        const results = await Promise.allSettled(statusPromises);
+
+        results.forEach((result, index) => {
+            if (result.status === 'fulfilled') {
+                updateInstanceStatusUI(result.value);
+            } else {
+                // If the promise itself failed, mark instance as unavailable
+                const port = CONFIG.instancePorts[index];
+                updateInstanceStatusUI({
+                    port: port,
+                    host: window.location.hostname || 'localhost',
+                    available: false,
+                    partitions: [],
+                    lastChecked: Date.now()
+                });
+            }
+        });
+    } catch (err) {
+        console.error('Error updating instance status:', err);
+    }
+}
+
+/**
+ * Starts periodic polling of instance status
+ * @returns {number} The interval ID for clearing later
+ */
+function startInstanceStatusPolling() {
+    // Do an immediate check
+    updateInstanceStatus();
+
+    // Set up periodic polling
+    return setInterval(updateInstanceStatus, CONFIG.instancePollInterval);
+}
+
+// ============================================================================
+// PLACEHOLDER FUNCTIONS (to be implemented in Task 7.6)
+// ============================================================================
 
 /**
  * Fetches and displays active sessions
@@ -482,7 +615,9 @@ document.addEventListener('DOMContentLoaded', () => {
     // Initialize empty state
     updateEmptyState();
 
-    // TODO: Task 7.5 - Set up instance status polling
+    // Task 7.5: Set up instance status polling
+    startInstanceStatusPolling();
+
     // TODO: Task 7.6 - Load active sessions and set up button handlers
 });
 
@@ -498,6 +633,10 @@ if (typeof module !== 'undefined' && module.exports) {
         removeSession,
         scheduleReconnect,
         escapeHtml,
+        fetchInstanceStatus,
+        updateInstanceStatusUI,
+        updateInstanceStatus,
+        startInstanceStatusPolling,
         state,
         CONFIG
     };

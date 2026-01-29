@@ -387,10 +387,14 @@ Reference: See `SPEC.md` for full specifications.
   - Exponential backoff reconnection via scheduleReconnect()
   - Added addSession(), removeSession(), disconnectFromSession() lifecycle methods
 
-- [ ] **7.5** Create `app.js` - Instance Status Component:
+- [x] **7.5** Create `app.js` - Instance Status Component:
   - Poll `/api/instances` on all known ports (8081, 8082, 8083)
   - Update status bar with which instances are responding
   - Show partition count per instance
+  - Implemented fetchInstanceStatus(), updateInstanceStatusUI(), updateInstanceStatus(), startInstanceStatusPolling()
+  - Uses Promise.allSettled for parallel polling with 3-second timeout
+  - Updates status dots and shows partition counts (e.g., ":8081 (3p)")
+  - Polls every 5 seconds with immediate check on load
 
 - [ ] **7.6** Create `app.js` - Main Application Logic:
   - On load, fetch `/api/sessions` to get active sessions
