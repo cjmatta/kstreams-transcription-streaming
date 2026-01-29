@@ -154,13 +154,14 @@ Reference: See `SPEC.md` for full specifications.
 
 ## Phase 3: Producer App
 
-- [ ] **3.1** Configure `producer/build.gradle.kts`:
+- [x] **3.1** Configure `producer/build.gradle.kts`:
   - kafka-clients dependency
   - kafka-json-schema-serializer dependency
-  - Jackson dependency
+  - Jackson dependency (via shared module)
   - Application plugin with main class
+  - Also added SLF4J/Logback and picocli for CLI argument parsing
 
-- [ ] **3.2** Download and add public domain texts to `producer/src/main/resources/texts/`:
+- [x] **3.2** Download and add public domain texts to `producer/src/main/resources/texts/`:
   - hamlet.txt
   - alice.txt
   - gatsby.txt
@@ -168,6 +169,7 @@ Reference: See `SPEC.md` for full specifications.
   - odyssey.txt
   - frankenstein.txt
   - (Plain text, cleaned of Gutenberg headers/footers)
+  - Downloaded from Project Gutenberg and cleaned of headers/footers
 
 - [ ] **3.3** Create `TextParser` utility class:
   - Load text file from resources
