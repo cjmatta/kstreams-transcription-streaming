@@ -198,11 +198,12 @@ Reference: See `SPEC.md` for full specifications.
 
 ## Phase 4: Kafka Streams Core
 
-- [ ] **4.1** Configure `streams-app/build.gradle.kts`:
+- [x] **4.1** Configure `streams-app/build.gradle.kts`:
   - kafka-streams dependency
   - kafka-streams-json-schema-serde dependency
   - Javalin dependency (for REST/SSE)
   - Application plugin with main class
+  - Also added: picocli, okhttp for proxying, kafka-streams-test-utils
 
 - [ ] **4.2** Create `StreamsConfig` utility class:
   - Load config from gradle.properties or environment variables
