@@ -353,12 +353,16 @@ Reference: See `SPEC.md` for full specifications.
   - Created directory and all three files with placeholder content
   - Files will be fleshed out in tasks 7.2-7.6
 
-- [ ] **7.2** Create `index.html`:
+- [x] **7.2** Create `index.html`:
   - Basic HTML5 structure
   - Link to styles.css and app.js
   - Container div for session panels
   - Instance status bar
   - Reset and Add Session buttons
+  - Added header with title and control buttons
+  - Instance status bar with indicators for ports 8081, 8082, 8083
+  - Session grid container with empty state fallback
+  - Add Session modal with text selection dropdown
 
 - [ ] **7.3** Create `styles.css`:
   - Clean, modern styling

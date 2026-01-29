@@ -8,8 +8,97 @@
 </head>
 <body>
     <div id="app">
-        <!-- Content will be added in Task 7.2 -->
+        <!-- Header -->
+        <header class="header">
+            <div class="header-left">
+                <h1>Live Transcription Streaming Demo</h1>
+                <p class="subtitle">Powered by Kafka Streams</p>
+            </div>
+            <div class="header-right">
+                <button id="reset-btn" class="btn btn-secondary" title="Reset all sessions and clear state">
+                    Reset
+                </button>
+                <button id="add-session-btn" class="btn btn-primary" title="Start a new transcription session">
+                    + Session
+                </button>
+            </div>
+        </header>
+
+        <!-- Instance Status Bar -->
+        <div class="instance-status-bar">
+            <span class="status-label">Instances:</span>
+            <div id="instance-status" class="instance-list">
+                <!-- Instance status indicators will be populated by app.js -->
+                <span class="instance" data-port="8081">
+                    <span class="status-dot disconnected"></span>
+                    <span class="port">:8081</span>
+                </span>
+                <span class="instance" data-port="8082">
+                    <span class="status-dot disconnected"></span>
+                    <span class="port">:8082</span>
+                </span>
+                <span class="instance" data-port="8083">
+                    <span class="status-dot disconnected"></span>
+                    <span class="port">:8083</span>
+                </span>
+            </div>
+        </div>
+
+        <!-- Session Panels Container -->
+        <main class="sessions-container">
+            <div id="session-panels" class="session-grid">
+                <!-- Session panels will be dynamically created by app.js -->
+                <!-- Example panel structure (for reference, created by JavaScript):
+                <div class="session-panel" data-session-id="hamlet-001">
+                    <div class="panel-header">
+                        <span class="session-id">hamlet-001</span>
+                        <div class="panel-status">
+                            <span class="via-instance">via :8081</span>
+                            <span class="status-dot connected"></span>
+                            <span class="status-text">Live</span>
+                        </div>
+                    </div>
+                    <div class="transcript-container">
+                        <p class="transcript-text">To be, or not to be...</p>
+                    </div>
+                    <div class="panel-footer">
+                        <span class="segment-count">Segments: 42</span>
+                    </div>
+                </div>
+                -->
+            </div>
+
+            <!-- Empty State -->
+            <div id="empty-state" class="empty-state">
+                <p>No active sessions</p>
+                <p class="empty-hint">Click "+ Session" to start a transcription stream</p>
+            </div>
+        </main>
     </div>
+
+    <!-- Add Session Modal -->
+    <div id="add-session-modal" class="modal hidden">
+        <div class="modal-backdrop"></div>
+        <div class="modal-content">
+            <h2>Start New Session</h2>
+            <div class="form-group">
+                <label for="text-select">Select Text:</label>
+                <select id="text-select" class="form-control">
+                    <option value="hamlet">Hamlet (Shakespeare)</option>
+                    <option value="alice">Alice in Wonderland (Carroll)</option>
+                    <option value="gatsby">The Great Gatsby (Fitzgerald)</option>
+                    <option value="pride">Pride and Prejudice (Austen)</option>
+                    <option value="odyssey">The Odyssey (Homer)</option>
+                    <option value="frankenstein">Frankenstein (Shelley)</option>
+                </select>
+            </div>
+            <div class="modal-actions">
+                <button id="modal-cancel" class="btn btn-secondary">Cancel</button>
+                <button id="modal-start" class="btn btn-primary">Start</button>
+            </div>
+        </div>
+    </div>
+
     <script src="app.js"></script>
 </body>
 </html>
