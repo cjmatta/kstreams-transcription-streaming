@@ -1,5 +1,6 @@
 package com.confluent.demo.transcription;
 
+import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.common.serialization.Serdes;
 import org.apache.kafka.streams.StreamsConfig;
 
@@ -94,6 +95,12 @@ public final class StreamsConfigBuilder {
 
         // Standby replicas for hot failover
         props.put(StreamsConfig.NUM_STANDBY_REPLICAS_CONFIG, NUM_STANDBY_REPLICAS);
+
+        // Fast failover detection settings
+        // session.timeout.ms: Time before consumer considered dead (default 45s, min 6s)
+        props.put(ConsumerConfig.SESSION_TIMEOUT_MS_CONFIG, 6000);
+        // heartbeat.interval.ms: Heartbeat frequency (should be 1/3 of session timeout)
+        props.put(ConsumerConfig.HEARTBEAT_INTERVAL_MS_CONFIG, 2000);
 
         // Replication factor for internal changelog topics (Confluent Cloud requires 3)
         props.put(StreamsConfig.REPLICATION_FACTOR_CONFIG, REPLICATION_FACTOR);

@@ -59,3 +59,4 @@ test-output/
 venv/
 .venv/
 __pycache__/
+.env.local

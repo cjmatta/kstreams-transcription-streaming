@@ -106,6 +106,40 @@ public class SseManager {
     }
 
     /**
+     * Broadcasts a redirect event to all clients watching a session.
+     *
+     * This is used when a partition rebalance moves the session to another instance.
+     * Clients should close their connection and reconnect through the base instance
+     * to get routed to the new owner.
+     *
+     * @param sessionId   The session ID to redirect
+     * @param redirectUrl The URL of the new owner's SSE endpoint
+     */
+    public void broadcastRedirect(String sessionId, String redirectUrl) {
+        Set<SseClient> clients = clientsBySession.get(sessionId);
+        if (clients == null || clients.isEmpty()) {
+            return;
+        }
+
+        String json = String.format("{\"redirect\": \"%s\"}", redirectUrl);
+        log.info("Broadcasting redirect to {} clients for session {} -> {}",
+                clients.size(), sessionId, redirectUrl);
+
+        for (SseClient client : clients) {
+            try {
+                client.sendEvent("redirect", json);
+                client.close();
+            } catch (Exception e) {
+                log.warn("Failed to send redirect to client for session {}: {}",
+                        sessionId, e.getMessage());
+            }
+        }
+
+        // Remove all clients for this session since we've redirected them
+        clientsBySession.remove(sessionId);
+    }
+
+    /**
      * Returns the number of clients currently watching a session.
      *
      * @param sessionId The session ID to check

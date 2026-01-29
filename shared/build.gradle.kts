@@ -2,7 +2,7 @@ plugins {
     `java-library`
 }
 
-val confluentVersion = "7.6.0"
+val confluentVersion = "8.1.1"
 
 dependencies {
     // Jackson for JSON processing and annotations
@@ -10,7 +10,7 @@ dependencies {
     api("com.fasterxml.jackson.core:jackson-annotations:2.16.1")
 
     // Kafka clients for base configuration classes
-    api("org.apache.kafka:kafka-clients:3.6.1")
+    api("org.apache.kafka:kafka-clients:4.1.0")
 
     // Confluent JSON Schema Serde (integrates with Schema Registry)
     api("io.confluent:kafka-streams-json-schema-serde:$confluentVersion")

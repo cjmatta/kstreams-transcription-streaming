@@ -15,9 +15,9 @@ const CONFIG = {
     // Instance status polling interval (ms)
     instancePollInterval: 5000,
     // Reconnection settings
-    reconnectDelay: 2000,      // Initial delay before reconnect (ms)
-    maxReconnectDelay: 30000,  // Maximum delay between reconnects (ms)
-    reconnectBackoff: 1.5,     // Backoff multiplier for reconnect delay
+    reconnectDelay: 1000,      // Initial delay before reconnect (ms)
+    maxReconnectDelay: 10000,  // Maximum delay between reconnects (ms)
+    reconnectBackoff: 1.3,     // Backoff multiplier for reconnect delay
     // API base URL (relative to current host)
     apiBasePath: '/api'
 };
@@ -153,37 +153,46 @@ function updateConnectionStatus(sessionId, status, instancePort) {
     // Remove all status classes
     statusDot.classList.remove('connected', 'connecting', 'disconnected', 'error');
 
-    // Update status indicator
+    // Update status indicator and via instance display
     switch (status) {
         case 'connected':
             statusDot.classList.add('connected');
             statusText.textContent = 'Live';
+            if (viaInstance) {
+                viaInstance.textContent = session.servingInstance ? `via :${session.servingInstance}` : '';
+                viaInstance.style.opacity = '1';
+            }
             break;
         case 'connecting':
             statusDot.classList.add('connecting');
             statusText.textContent = 'Connecting...';
+            if (viaInstance) {
+                viaInstance.style.opacity = '0.5';
+            }
             break;
         case 'disconnected':
             statusDot.classList.add('disconnected');
             statusText.textContent = 'Reconnecting...';
+            if (viaInstance) {
+                viaInstance.style.opacity = '0.5';
+            }
             break;
         case 'error':
             statusDot.classList.add('error');
             statusText.textContent = 'Error';
+            if (viaInstance) {
+                viaInstance.style.opacity = '0.5';
+            }
             break;
-    }
-
-    // Update serving instance display
-    if (viaInstance && session.servingInstance) {
-        viaInstance.textContent = `via :${session.servingInstance}`;
     }
 }
 
 /**
- * Connects to the SSE endpoint for a session
+ * Connects to the SSE endpoint for a session at a specific URL
  * @param {string} sessionId - The session identifier
+ * @param {string} sseUrl - The full SSE URL to connect to
  */
-function connectToSession(sessionId) {
+function connectToSessionAtUrl(sessionId, sseUrl) {
     const session = state.sessions.get(sessionId);
     if (!session) return;
 
@@ -201,15 +210,14 @@ function connectToSession(sessionId) {
 
     updateConnectionStatus(sessionId, 'connecting');
 
-    // Create SSE connection
-    const sseUrl = `${CONFIG.apiBasePath}/sessions/${encodeURIComponent(sessionId)}/stream`;
+    console.log(`Connecting to SSE: ${sseUrl}`);
     const eventSource = new EventSource(sseUrl);
     session.eventSource = eventSource;
 
     // Handle connection open
     eventSource.onopen = () => {
         console.log(`SSE connected for session: ${sessionId}`);
-        session.reconnectAttempts = 0;  // Reset reconnect counter on successful connection
+        session.reconnectAttempts = 0;
     };
 
     // Handle 'connected' event (initial state)
@@ -217,9 +225,14 @@ function connectToSession(sessionId) {
         try {
             const data = JSON.parse(event.data);
             console.log(`Session ${sessionId} connected, initial state:`, data);
-
-            // Extract instance port from current URL if not provided
-            const instancePort = extractInstancePort();
+            // Extract port from URL - handle both absolute and relative URLs
+            let instancePort = extractInstancePort();
+            try {
+                const url = new URL(sseUrl, window.location.origin);
+                instancePort = url.port || instancePort;
+            } catch (e) {
+                // Fall back to current page's port
+            }
             updateConnectionStatus(sessionId, 'connected', instancePort);
             updatePanelWithData(sessionId, data);
         } catch (err) {
@@ -237,42 +250,53 @@ function connectToSession(sessionId) {
         }
     });
 
-    // Handle 'redirect' event (session is on another instance)
+    // Handle 'redirect' event - should not happen if already redirected
     eventSource.addEventListener('redirect', (event) => {
         try {
             const data = JSON.parse(event.data);
-            console.log(`Session ${sessionId} redirect to:`, data);
-
-            // Close this connection and reconnect to the correct instance
+            console.log(`Session ${sessionId} double redirect to:`, data);
             eventSource.close();
-
-            if (data.host && data.port) {
-                session.servingInstance = data.port;
-                // For now, we'll just try reconnecting - the proxy should handle it
-                // In a multi-host setup, you might redirect to the other host
-                scheduleReconnect(sessionId);
+            if (data.redirect) {
+                connectToSessionAtUrl(sessionId, data.redirect);
             }
         } catch (err) {
             console.error(`Error parsing redirect event for ${sessionId}:`, err);
         }
     });
 
-    // Handle 'error' event from server
+    // Handle errors
     eventSource.addEventListener('error', (event) => {
-        // This handles both SSE 'error' events and connection errors
-        if (eventSource.readyState === EventSource.CLOSED) {
-            console.log(`SSE connection closed for session: ${sessionId}`);
+        // Always close the EventSource and use our own reconnect logic
+        // This prevents the browser from auto-reconnecting to a dead server
+        // Our reconnect goes through the base instance which will redirect correctly
+        console.log(`SSE error for session ${sessionId}, readyState: ${eventSource.readyState}`);
+
+        eventSource.close();
+        session.eventSource = null;
+
+        if (eventSource.readyState === EventSource.CLOSED || eventSource.readyState === EventSource.CONNECTING) {
             updateConnectionStatus(sessionId, 'disconnected');
-            scheduleReconnect(sessionId);
-        } else if (eventSource.readyState === EventSource.CONNECTING) {
-            console.log(`SSE reconnecting for session: ${sessionId}`);
-            updateConnectionStatus(sessionId, 'connecting');
         } else {
-            console.error(`SSE error for session ${sessionId}:`, event);
             updateConnectionStatus(sessionId, 'error');
-            scheduleReconnect(sessionId);
         }
+
+        // Always schedule our own reconnect through the base instance
+        scheduleReconnect(sessionId);
     });
+
+    // Handle close
+    eventSource.onclose = () => {
+        console.log(`SSE onclose for session: ${sessionId}`);
+    };
+}
+
+/**
+ * Connects to the SSE endpoint for a session (uses default instance)
+ * @param {string} sessionId - The session identifier
+ */
+function connectToSession(sessionId) {
+    const sseUrl = `${CONFIG.apiBasePath}/sessions/${encodeURIComponent(sessionId)}/stream`;
+    connectToSessionAtUrl(sessionId, sseUrl);
 }
 
 /**
@@ -477,7 +501,8 @@ async function fetchInstanceStatus(port) {
         });
 
         if (response.ok) {
-            const instances = await response.json();
+            const data = await response.json();
+            const instances = data.instances || [];
             // Find this instance in the response
             const thisInstance = instances.find(i => i.port === port);
             if (thisInstance) {
@@ -579,44 +604,69 @@ function startInstanceStatusPolling() {
 // ============================================================================
 
 /**
- * Fetches and displays active sessions from the API
+ * Fetches sessions from a specific instance
+ * @param {number} port - The port number to query
+ * @returns {Promise<string[]>} Array of session IDs
+ */
+async function fetchSessionsFromInstance(port) {
+    try {
+        const protocol = window.location.protocol;
+        const host = window.location.hostname || 'localhost';
+        const url = `${protocol}//${host}:${port}/api/sessions`;
+
+        const response = await fetch(url, {
+            method: 'GET',
+            headers: { 'Accept': 'application/json' },
+            signal: AbortSignal.timeout(3000)
+        });
+
+        if (response.ok) {
+            const data = await response.json();
+            return data.sessions || [];
+        }
+    } catch (err) {
+        console.debug(`Could not fetch sessions from :${port}:`, err.message);
+    }
+    return [];
+}
+
+/**
+ * Fetches and displays active sessions from all instances
  */
 async function loadActiveSessions() {
     try {
-        const response = await fetch(`${CONFIG.apiBasePath}/sessions`, {
-            method: 'GET',
-            headers: { 'Accept': 'application/json' },
-            signal: AbortSignal.timeout(5000)
+        // Query all known instances in parallel
+        const sessionPromises = CONFIG.instancePorts.map(port => fetchSessionsFromInstance(port));
+        const results = await Promise.allSettled(sessionPromises);
+
+        // Collect all unique session IDs
+        const allSessions = new Set();
+        results.forEach(result => {
+            if (result.status === 'fulfilled' && Array.isArray(result.value)) {
+                result.value.forEach(sessionId => allSessions.add(sessionId));
+            }
         });
 
-        if (!response.ok) {
-            if (response.status === 503) {
-                console.log('Streams app not ready yet, will retry...');
-                // Retry after a delay
-                setTimeout(loadActiveSessions, 3000);
-                return;
-            }
-            throw new Error(`Failed to fetch sessions: ${response.status}`);
-        }
-
-        const sessions = await response.json();
-        console.log('Loaded active sessions:', sessions);
+        console.log('Loaded active sessions from all instances:', Array.from(allSessions));
 
         // Add panels for each session
-        if (Array.isArray(sessions)) {
-            sessions.forEach(sessionId => {
-                if (!state.sessions.has(sessionId)) {
-                    addSession(sessionId);
-                }
-            });
+        allSessions.forEach(sessionId => {
+            if (!state.sessions.has(sessionId)) {
+                addSession(sessionId);
+            }
+        });
+
+        // If no sessions found and no instances responded, retry
+        if (allSessions.size === 0) {
+            const anyResponded = results.some(r => r.status === 'fulfilled');
+            if (!anyResponded) {
+                console.log('No instances responded, will retry...');
+                setTimeout(loadActiveSessions, 3000);
+            }
         }
     } catch (err) {
         console.error('Error loading active sessions:', err);
-        // Retry after a delay on network errors
-        if (err.name === 'TimeoutError' || err.name === 'TypeError') {
-            console.log('Will retry loading sessions...');
-            setTimeout(loadActiveSessions, 3000);
-        }
+        setTimeout(loadActiveSessions, 3000);
     }
 }
 
@@ -645,17 +695,70 @@ function handleReset() {
 }
 
 /**
- * Shows the add session modal
+ * Fetches all available sessions from all instances
+ * @returns {Promise<string[]>} Array of unique session IDs
  */
-function showAddSessionModal() {
-    const modal = document.getElementById('add-session-modal');
-    if (modal) {
-        modal.classList.remove('hidden');
-        // Focus the select element
-        const textSelect = document.getElementById('text-select');
-        if (textSelect) {
-            textSelect.focus();
+async function fetchAllAvailableSessions() {
+    const allSessions = new Set();
+
+    const sessionPromises = CONFIG.instancePorts.map(port => fetchSessionsFromInstance(port));
+    const results = await Promise.allSettled(sessionPromises);
+
+    results.forEach(result => {
+        if (result.status === 'fulfilled' && Array.isArray(result.value)) {
+            result.value.forEach(sessionId => allSessions.add(sessionId));
         }
+    });
+
+    return Array.from(allSessions).sort();
+}
+
+/**
+ * Shows the add session modal and populates available sessions
+ */
+async function showAddSessionModal() {
+    const modal = document.getElementById('add-session-modal');
+    const sessionSelect = document.getElementById('session-select');
+    const noSessionsHint = document.getElementById('no-sessions-hint');
+    const startBtn = document.getElementById('modal-start');
+
+    if (!modal || !sessionSelect) return;
+
+    // Clear existing options and show loading
+    sessionSelect.innerHTML = '<option value="">Loading...</option>';
+    sessionSelect.disabled = true;
+    if (startBtn) startBtn.disabled = true;
+    if (noSessionsHint) noSessionsHint.style.display = 'none';
+
+    // Show modal
+    modal.classList.remove('hidden');
+
+    // Fetch available sessions
+    const allSessions = await fetchAllAvailableSessions();
+
+    // Filter out sessions already being displayed
+    const displayedSessions = new Set(state.sessions.keys());
+    const availableSessions = allSessions.filter(id => !displayedSessions.has(id));
+
+    // Populate dropdown
+    sessionSelect.innerHTML = '';
+
+    if (availableSessions.length === 0) {
+        sessionSelect.innerHTML = '<option value="">No sessions available</option>';
+        sessionSelect.disabled = true;
+        if (startBtn) startBtn.disabled = true;
+        if (noSessionsHint) noSessionsHint.style.display = 'block';
+    } else {
+        availableSessions.forEach(sessionId => {
+            const option = document.createElement('option');
+            option.value = sessionId;
+            option.textContent = sessionId;
+            sessionSelect.appendChild(option);
+        });
+        sessionSelect.disabled = false;
+        if (startBtn) startBtn.disabled = false;
+        if (noSessionsHint) noSessionsHint.style.display = 'none';
+        sessionSelect.focus();
     }
 }
 
@@ -670,56 +773,25 @@ function hideAddSessionModal() {
 }
 
 /**
- * Generates a unique session ID for a given text source
- * @param {string} textSource - The text source name (e.g., 'hamlet')
- * @returns {string} A unique session ID (e.g., 'hamlet-001')
- */
-function generateSessionId(textSource) {
-    // Find the highest existing sequence number for this text source
-    let maxSequence = 0;
-    const prefix = textSource + '-';
-
-    state.sessions.forEach((session, sessionId) => {
-        if (sessionId.startsWith(prefix)) {
-            const suffix = sessionId.substring(prefix.length);
-            const num = parseInt(suffix, 10);
-            if (!isNaN(num) && num > maxSequence) {
-                maxSequence = num;
-            }
-        }
-    });
-
-    // Generate new sequence number
-    const newSequence = (maxSequence + 1).toString().padStart(3, '0');
-    return `${textSource}-${newSequence}`;
-}
-
-/**
- * Handles add session modal start button
+ * Handles watch session modal button click
  */
 function handleAddSessionStart() {
-    const textSelect = document.getElementById('text-select');
-    if (!textSelect) return;
+    const sessionSelect = document.getElementById('session-select');
+    if (!sessionSelect) return;
 
-    const textSource = textSelect.value;
-    if (!textSource) {
-        alert('Please select a text source');
+    const sessionId = sessionSelect.value;
+    if (!sessionId) {
+        alert('Please select a session');
         return;
     }
-
-    // Generate a unique session ID
-    const sessionId = generateSessionId(textSource);
 
     // Hide modal
     hideAddSessionModal();
 
     // Add the session panel and connect to its stream
-    // Note: The producer must be running and producing events for this session
-    // for the transcription to actually stream. This just creates the UI panel
-    // and connects to the SSE endpoint.
     addSession(sessionId);
 
-    console.log(`Started new session: ${sessionId}`);
+    console.log(`Watching session: ${sessionId}`);
 }
 
 /**
@@ -730,14 +802,14 @@ function handleAddSession() {
 }
 
 /**
- * Sets up event handlers for the add session modal
+ * Sets up event handlers for the watch session modal
  */
 function setupModalHandlers() {
     const modal = document.getElementById('add-session-modal');
     const backdrop = modal?.querySelector('.modal-backdrop');
     const cancelBtn = document.getElementById('modal-cancel');
     const startBtn = document.getElementById('modal-start');
-    const textSelect = document.getElementById('text-select');
+    const sessionSelect = document.getElementById('session-select');
 
     // Close on backdrop click
     if (backdrop) {
@@ -749,14 +821,14 @@ function setupModalHandlers() {
         cancelBtn.addEventListener('click', hideAddSessionModal);
     }
 
-    // Start session on start button
+    // Watch session on button click
     if (startBtn) {
         startBtn.addEventListener('click', handleAddSessionStart);
     }
 
-    // Allow Enter key to start session
-    if (textSelect) {
-        textSelect.addEventListener('keydown', (event) => {
+    // Allow Enter key to watch session
+    if (sessionSelect) {
+        sessionSelect.addEventListener('keydown', (event) => {
             if (event.key === 'Enter') {
                 handleAddSessionStart();
             }

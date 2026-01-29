@@ -7,10 +7,10 @@ dependencies {
     implementation(project(":shared"))
 
     // Kafka clients
-    implementation("org.apache.kafka:kafka-clients:3.6.1")
+    implementation("org.apache.kafka:kafka-clients:4.1.0")
 
     // Confluent JSON Schema Serializer
-    implementation("io.confluent:kafka-json-schema-serializer:7.5.3")
+    implementation("io.confluent:kafka-json-schema-serializer:8.1.1")
 
     // SLF4J logging
     implementation("org.slf4j:slf4j-api:2.0.11")

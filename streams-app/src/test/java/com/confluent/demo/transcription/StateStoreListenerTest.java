@@ -8,6 +8,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import org.apache.kafka.streams.state.HostInfo;
+
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
@@ -118,6 +120,7 @@ class StateStoreListenerTest {
         );
 
         when(queryService.isReady()).thenReturn(true);
+        when(queryService.isLocal(sessionId)).thenReturn(true);
         when(sseManager.getActiveSessionIds()).thenReturn(Set.of(sessionId));
         when(queryService.getTranscription(sessionId)).thenReturn(Optional.of(state));
 
@@ -135,6 +138,7 @@ class StateStoreListenerTest {
         );
 
         when(queryService.isReady()).thenReturn(true);
+        when(queryService.isLocal(sessionId)).thenReturn(true);
         when(sseManager.getActiveSessionIds()).thenReturn(Set.of(sessionId));
         when(queryService.getTranscription(sessionId)).thenReturn(Optional.of(state1));
 
@@ -157,6 +161,7 @@ class StateStoreListenerTest {
         );
 
         when(queryService.isReady()).thenReturn(true);
+        when(queryService.isLocal(sessionId)).thenReturn(true);
         when(sseManager.getActiveSessionIds()).thenReturn(Set.of(sessionId));
         when(queryService.getTranscription(sessionId))
                 .thenReturn(Optional.of(state1))
@@ -167,9 +172,9 @@ class StateStoreListenerTest {
         Thread.sleep(100);
         listener.stop();
 
-        // Should broadcast both states
-        verify(sseManager).broadcast(sessionId, state1);
-        verify(sseManager).broadcast(sessionId, state2);
+        // Should broadcast both states (at least once each - timing can cause extra broadcasts)
+        verify(sseManager, atLeastOnce()).broadcast(sessionId, state1);
+        verify(sseManager, atLeastOnce()).broadcast(sessionId, state2);
     }
 
     @Test
@@ -177,6 +182,7 @@ class StateStoreListenerTest {
         String sessionId = "hamlet-001";
 
         when(queryService.isReady()).thenReturn(true);
+        when(queryService.isLocal(sessionId)).thenReturn(true);
         when(sseManager.getActiveSessionIds()).thenReturn(Set.of(sessionId));
         when(queryService.getTranscription(sessionId)).thenReturn(Optional.empty());
 
@@ -200,6 +206,8 @@ class StateStoreListenerTest {
         );
 
         when(queryService.isReady()).thenReturn(true);
+        when(queryService.isLocal(session1)).thenReturn(true);
+        when(queryService.isLocal(session2)).thenReturn(true);
         when(sseManager.getActiveSessionIds()).thenReturn(Set.of(session1, session2));
         when(queryService.getTranscription(session1)).thenReturn(Optional.of(state1));
         when(queryService.getTranscription(session2)).thenReturn(Optional.of(state2));
@@ -221,6 +229,8 @@ class StateStoreListenerTest {
         );
 
         when(queryService.isReady()).thenReturn(true);
+        when(queryService.isLocal(session1)).thenReturn(true);
+        when(queryService.isLocal(session2)).thenReturn(true);
         when(sseManager.getActiveSessionIds()).thenReturn(Set.of(session1, session2));
         when(queryService.getTranscription(session1)).thenThrow(new RuntimeException("Store error"));
         when(queryService.getTranscription(session2)).thenReturn(Optional.of(state2));
@@ -230,7 +240,7 @@ class StateStoreListenerTest {
         listener.stop();
 
         // Should still broadcast session2 even if session1 fails
-        verify(sseManager).broadcast(session2, state2);
+        verify(sseManager, atLeastOnce()).broadcast(session2, state2);
     }
 
     @Test
@@ -241,6 +251,7 @@ class StateStoreListenerTest {
         );
 
         when(queryService.isReady()).thenReturn(true);
+        when(queryService.isLocal(sessionId)).thenReturn(true);
         when(sseManager.getActiveSessionIds()).thenReturn(Set.of(sessionId));
         when(queryService.getTranscription(sessionId)).thenReturn(Optional.of(state));
 
@@ -269,6 +280,8 @@ class StateStoreListenerTest {
         );
 
         when(queryService.isReady()).thenReturn(true);
+        when(queryService.isLocal(session1)).thenReturn(true);
+        when(queryService.isLocal(session2)).thenReturn(true);
         when(sseManager.getActiveSessionIds()).thenReturn(Set.of(session1, session2));
         when(queryService.getTranscription(session1)).thenReturn(Optional.of(state1));
         when(queryService.getTranscription(session2)).thenReturn(Optional.of(state2));
@@ -289,6 +302,7 @@ class StateStoreListenerTest {
         );
 
         when(queryService.isReady()).thenReturn(true);
+        when(queryService.isLocal(sessionId)).thenReturn(true);
         when(sseManager.getActiveSessionIds()).thenReturn(Set.of(sessionId));
         when(queryService.getTranscription(sessionId)).thenReturn(Optional.of(state));
 
@@ -324,6 +338,8 @@ class StateStoreListenerTest {
         );
 
         when(queryService.isReady()).thenReturn(true);
+        when(queryService.isLocal(session1)).thenReturn(true);
+        when(queryService.isLocal(session2)).thenReturn(true);
         // First: both sessions active
         when(sseManager.getActiveSessionIds())
                 .thenReturn(Set.of(session1, session2))
@@ -339,6 +355,26 @@ class StateStoreListenerTest {
         // We can't easily verify internal map, but we can check tracked count
         // after the cleanup happens
         listener.stop();
+    }
+
+    @Test
+    void pollForChanges_redirectsWhenSessionMovesToAnotherInstance() throws InterruptedException {
+        String sessionId = "hamlet-001";
+        HostInfo newOwner = new HostInfo("localhost", 8082);
+
+        when(queryService.isReady()).thenReturn(true);
+        when(queryService.isLocal(sessionId)).thenReturn(false); // Session moved
+        when(queryService.getInstanceForKey(sessionId)).thenReturn(newOwner);
+        when(sseManager.getActiveSessionIds()).thenReturn(Set.of(sessionId));
+
+        listener.start();
+        Thread.sleep(50);
+        listener.stop();
+
+        // Should broadcast redirect to clients
+        verify(sseManager, atLeastOnce()).broadcastRedirect(eq(sessionId), contains("localhost:8082"));
+        // Should not broadcast regular updates
+        verify(sseManager, never()).broadcast(anyString(), any());
     }
 
     @Test

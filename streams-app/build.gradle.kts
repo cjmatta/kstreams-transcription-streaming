@@ -10,10 +10,10 @@ dependencies {
     runtimeOnly(project(":web-ui"))
 
     // Kafka Streams
-    implementation("org.apache.kafka:kafka-streams:3.6.1")
+    implementation("org.apache.kafka:kafka-streams:4.1.0")
 
     // Confluent JSON Schema SerDe
-    implementation("io.confluent:kafka-streams-json-schema-serde:7.5.3")
+    implementation("io.confluent:kafka-streams-json-schema-serde:8.1.1")
 
     // Javalin for REST/SSE
     implementation("io.javalin:javalin:6.1.3")
@@ -30,7 +30,7 @@ dependencies {
 
     // Testing
     testImplementation("org.junit.jupiter:junit-jupiter:5.10.1")
-    testImplementation("org.apache.kafka:kafka-streams-test-utils:3.6.1")
+    testImplementation("org.apache.kafka:kafka-streams-test-utils:4.1.0")
     testImplementation("org.mockito:mockito-core:5.8.0")
     testImplementation("org.mockito:mockito-junit-jupiter:5.8.0")
     testImplementation("io.javalin:javalin-testtools:6.1.3")

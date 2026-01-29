@@ -90,17 +90,15 @@ props.put(KafkaJsonSchemaSerializerConfig.AUTO_REGISTER_SCHEMAS, true);
 
 ## Configuration
 
-Secrets are managed via **1Password**. The `.env.template` contains 1Password references:
+Secrets are injected via environment variables when Ralph starts. The environment variables are already available - **do not use `op run`** for individual commands.
+
+**Run commands directly:**
 ```bash
-BOOTSTRAP_SERVERS=op://Confluent/transcription-demo/bootstrap-servers
-CLUSTER_API_KEY=op://Confluent/transcription-demo/cluster-api-key
-# ... etc
+./gradlew :streams-app:run
+./gradlew :producer:run --args="--sessions 1"
 ```
 
-Run with secrets injected:
-```bash
-op run --env-file=.env.template -- ./gradlew :streams-app:run
-```
+The required environment variables are already set in the shell. Do not wrap commands with `op run` or any other secret injection.
 
 The application reads these environment variables:
 - `BOOTSTRAP_SERVERS`
@@ -151,6 +149,15 @@ When working autonomously:
 5. **Commit with descriptive message**
 
 If a task is unclear or blocked, add a note to the implementation plan and move to the next task.
+
+## Documentation Updates
+
+When making changes that affect setup or usage, update `README.md` to reflect:
+- New environment variables or 1Password fields
+- New Terraform resources or role bindings
+- New API endpoints
+- New scripts or commands
+- Troubleshooting tips for errors encountered
 
 ## Do Not
 

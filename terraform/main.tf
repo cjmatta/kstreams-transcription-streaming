@@ -48,3 +48,29 @@ resource "confluent_kafka_topic" "segments" {
     secret = var.kafka_api_secret
   }
 }
+
+# Reference the service account
+data "confluent_service_account" "demo" {
+  id = var.service_account_id
+}
+
+# Role binding: DeveloperRead on consumer group prefix (for Kafka Streams)
+resource "confluent_role_binding" "streams_group_read" {
+  principal   = "User:${data.confluent_service_account.demo.id}"
+  role_name   = "DeveloperRead"
+  crn_pattern = "${data.confluent_kafka_cluster.demo.rbac_crn}/kafka=${data.confluent_kafka_cluster.demo.id}/group=transcription-*"
+}
+
+# Role binding: DeveloperRead on topic prefix
+resource "confluent_role_binding" "topic_read" {
+  principal   = "User:${data.confluent_service_account.demo.id}"
+  role_name   = "DeveloperRead"
+  crn_pattern = "${data.confluent_kafka_cluster.demo.rbac_crn}/kafka=${data.confluent_kafka_cluster.demo.id}/topic=transcription-*"
+}
+
+# Role binding: DeveloperWrite on topic prefix (for changelog/repartition topics)
+resource "confluent_role_binding" "topic_write" {
+  principal   = "User:${data.confluent_service_account.demo.id}"
+  role_name   = "DeveloperWrite"
+  crn_pattern = "${data.confluent_kafka_cluster.demo.rbac_crn}/kafka=${data.confluent_kafka_cluster.demo.id}/topic=transcription-*"
+}

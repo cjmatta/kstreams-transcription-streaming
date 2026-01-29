@@ -111,26 +111,40 @@ if [ "$SKIP_TOPIC" = false ]; then
 
     # Set the context
     echo "  Setting Confluent CLI context..."
-    confluent environment use "$ENVIRONMENT_ID" --quiet 2>/dev/null || {
+    confluent environment use "$ENVIRONMENT_ID" > /dev/null 2>&1 || {
         echo "  Error: Could not set environment. Make sure you're logged in: confluent login"
         exit 1
     }
-    confluent kafka cluster use "$CLUSTER_ID" --quiet 2>/dev/null || {
+    confluent kafka cluster use "$CLUSTER_ID" > /dev/null 2>&1 || {
         echo "  Error: Could not set cluster"
         exit 1
     }
 
-    # Delete the topic (ignore error if it doesn't exist)
+    # Delete the main topic (ignore error if it doesn't exist)
     echo "  Deleting topic '$TOPIC_NAME'..."
     confluent kafka topic delete "$TOPIC_NAME" --force 2>/dev/null || {
         echo "  Topic did not exist or could not be deleted (this is OK)"
     }
 
-    # Wait a moment for deletion to propagate
-    echo "  Waiting for deletion to propagate..."
-    sleep 3
+    # Delete the changelog topic (Kafka Streams state store)
+    CHANGELOG_TOPIC="transcription-streams-transcription-store-changelog"
+    echo "  Deleting changelog topic '$CHANGELOG_TOPIC'..."
+    confluent kafka topic delete "$CHANGELOG_TOPIC" --force 2>/dev/null || {
+        echo "  Changelog topic did not exist or could not be deleted (this is OK)"
+    }
 
-    # Recreate the topic
+    # Reset consumer group offsets
+    echo "  Resetting consumer group 'transcription-streams'..."
+    confluent kafka consumer group describe transcription-streams > /dev/null 2>&1 && {
+        # Consumer group exists, delete it to reset offsets
+        confluent kafka consumer group delete transcription-streams 2>/dev/null || true
+    }
+
+    # Wait a moment for deletions to propagate
+    echo "  Waiting for deletions to propagate..."
+    sleep 5
+
+    # Recreate the main topic
     echo "  Creating topic '$TOPIC_NAME' with $PARTITIONS partitions..."
     confluent kafka topic create "$TOPIC_NAME" \
         --partitions "$PARTITIONS" \
@@ -140,7 +154,7 @@ if [ "$SKIP_TOPIC" = false ]; then
         exit 1
     }
 
-    echo "  Topic recreated successfully!"
+    echo "  Topics recreated successfully!"
     echo ""
 else
     echo "Step 2: Skipping topic deletion/recreation (--skip-topic)"

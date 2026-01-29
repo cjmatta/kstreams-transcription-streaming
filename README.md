@@ -11,39 +11,7 @@ A demonstration application showcasing **Kafka Streams with KTables and Interact
 
 ## Architecture
 
-```
-┌─────────────────┐       ┌─────────────────────────────────────┐
-│    Producer     │       │         Confluent Cloud             │
-│  (Gutenberg     │──────▶│  ┌─────────────────────────────┐   │
-│   Texts)        │       │  │ transcriptions (6 partitions)│   │
-└─────────────────┘       │  └─────────────────────────────┘   │
-                          │  ┌─────────────────────────────┐   │
-                          │  │     Schema Registry         │   │
-                          │  └─────────────────────────────┘   │
-                          └─────────────────────────────────────┘
-                                          │
-                    ┌─────────────────────┼─────────────────────┐
-                    │                     │                     │
-                    ▼                     ▼                     ▼
-            ┌──────────────┐      ┌──────────────┐      ┌──────────────┐
-            │ Streams :8081│      │ Streams :8082│      │ Streams :8083│
-            │ ┌──────────┐ │      │ ┌──────────┐ │      │ ┌──────────┐ │
-            │ │ KTable   │ │      │ │ KTable   │ │      │ │ KTable   │ │
-            │ │ (P0, P1) │ │      │ │ (P2, P3) │ │      │ │ (P4, P5) │ │
-            │ └──────────┘ │      │ └──────────┘ │      │ └──────────┘ │
-            │ ┌──────────┐ │      │ ┌──────────┐ │      │ ┌──────────┐ │
-            │ │ REST/SSE │ │      │ │ REST/SSE │ │      │ │ REST/SSE │ │
-            │ └──────────┘ │      │ └──────────┘ │      │ └──────────┘ │
-            └──────────────┘      └──────────────┘      └──────────────┘
-                    │                     │                     │
-                    └─────────────────────┼─────────────────────┘
-                                          │
-                                          ▼
-                                   ┌──────────────┐
-                                   │   Web UI     │
-                                   │ (HTML + SSE) │
-                                   └──────────────┘
-```
+![Architecture Diagram](./Kafka Streams Transcription Service.png)
 
 ## Prerequisites
 
@@ -131,9 +99,8 @@ This will:
 1. Start 3 Kafka Streams instances (ports 8081, 8082, 8083)
 2. Wait for all instances to become healthy
 3. Start the producer with 6 concurrent sessions
-4. Open the Web UI in your default browser
 
-Press `Ctrl+C` to stop all components.
+Press `Ctrl+C` to stop all components. Open http://localhost:8081 to view the Web UI.
 
 **Options:**
 - `--no-producer` - Start streams only, no producer
@@ -165,6 +132,8 @@ Press `Ctrl+C` to stop all components.
 
 **Open Web UI:**
 Navigate to http://localhost:8081 in your browser.
+![Screen Recording](./Screen%20Recording%202026-01-29%20at%204.17.55 PM.gif)
+
 
 ### Producer Options
 
@@ -209,18 +178,21 @@ op run --env-file=.env.template -- ./gradlew :producer:run --args="--sessions 6"
    ```
 2. Try querying a session owned by a different instance:
    ```bash
-   # This may return HTTP 307 redirect to the correct instance
+   # Without -L, you'll see the HTTP 307 redirect response
    curl -v http://localhost:8081/api/sessions/alice-002
+
+   # With -L, curl follows the redirect to the correct instance
+   curl -L http://localhost:8081/api/sessions/alice-002
    ```
-3. The UI shows "via :808X" to prove transparent routing works
+3. The UI shows "via :808X" to indicate which instance owns each session
 
 ### Scenario 3: Failover
 
 1. Start the full demo with 3 instances
 2. Note which sessions are served by instance :8082
 3. Kill instance 2: Press `Ctrl+C` in that terminal (or `kill $(lsof -ti:8082)`)
-4. Watch the affected sessions briefly show "Reconnecting..."
-5. Within a few seconds, standby replicas on :8081 or :8083 take over
+4. Watch the affected sessions show "Reconnecting..."
+5. Within 6-10 seconds, standby replicas on :8081 or :8083 take over
 6. Sessions resume streaming with no data loss
 7. UI updates to show the new serving instance
 
@@ -244,6 +216,8 @@ Reset the demo to a clean state:
 
 This will:
 - Delete and recreate the `transcription-segments` topic
+- Delete the Kafka Streams changelog topic
+- Reset the consumer group offsets
 - Clear local state store directories
 - Print instructions for restarting
 
@@ -266,7 +240,11 @@ curl http://localhost:8081/api/health
 
 # List instances
 curl http://localhost:8081/api/instances
-# [{"host":"localhost","port":8081,"partitions":[0,3]},...]
+# {"instances":[{"host":"localhost","port":8081,"hostPort":"localhost:8081","partitions":[0,3]},...]}
+
+# List sessions (local to this instance only)
+curl http://localhost:8081/api/sessions
+# {"sessions":["hamlet-001","alice-002"]}
 
 # Get session data
 curl http://localhost:8081/api/sessions/hamlet-001
@@ -360,9 +338,9 @@ grep -c "\[ \]" IMPLEMENTATION_PLAN.md  # Remaining tasks
 
 - **Java 17** - Language
 - **Gradle (Kotlin DSL)** - Build system
-- **Kafka Streams** - Stream processing with KTables
-- **Confluent Schema Registry** - JSON Schema serialization
-- **Javalin** - Lightweight REST/SSE server
+- **Kafka Streams 4.1** - Stream processing with KTables and Interactive Queries
+- **Confluent Platform 8.1** - JSON Schema SerDe and Schema Registry integration
+- **Javalin 6** - Lightweight REST/SSE server
 - **Confluent Cloud** - Managed Kafka backend
 - **Terraform** - Infrastructure as code
 - **1Password CLI** - Secret management

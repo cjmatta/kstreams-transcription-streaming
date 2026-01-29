@@ -79,33 +79,55 @@ done
 
 # Cleanup function
 cleanup() {
+    # Prevent re-entrancy - ignore signals during cleanup
+    trap '' SIGINT SIGTERM
+
     echo ""
     echo "=========================================="
     echo "Shutting down demo..."
     echo "=========================================="
 
-    # Kill producer if running
-    if [ -n "$PRODUCER_PID" ] && kill -0 "$PRODUCER_PID" 2>/dev/null; then
-        echo "Stopping producer (PID $PRODUCER_PID)..."
-        kill "$PRODUCER_PID" 2>/dev/null || true
-        wait "$PRODUCER_PID" 2>/dev/null || true
-    fi
+    # The op run -> gradle -> java chain doesn't propagate signals well,
+    # so we use pkill to reliably kill all related processes
+    echo "Stopping all demo processes..."
 
-    # Kill streams instances
-    for i in "${!STREAMS_PIDS[@]}"; do
-        pid="${STREAMS_PIDS[$i]}"
-        if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
-            echo "Stopping streams instance $((i+1)) (PID $pid)..."
-            kill "$pid" 2>/dev/null || true
+    # Get our own PID to exclude from kills
+    local MY_PID=$$
+
+    # Kill Java/Gradle processes (more specific patterns to avoid killing this script)
+    pkill -TERM -f "gradlew.*transcription-streaming" 2>/dev/null || true
+    pkill -TERM -f "java.*transcription-streaming" 2>/dev/null || true
+    pkill -TERM -f "op run.*transcription-streaming" 2>/dev/null || true
+
+    # Brief wait for graceful shutdown
+    sleep 1
+
+    # Force kill any remaining processes
+    pkill -9 -f "gradlew.*transcription-streaming" 2>/dev/null || true
+    pkill -9 -f "java.*transcription-streaming" 2>/dev/null || true
+    pkill -9 -f "op run.*transcription-streaming" 2>/dev/null || true
+
+    # Verify all processes are dead, retry if needed
+    for attempt in 1 2 3; do
+        # Check for Java processes from this project (exclude this script)
+        if pgrep -f "java.*transcription-streaming" > /dev/null 2>&1; then
+            echo "  Processes still running, force killing (attempt $attempt)..."
+            pkill -9 -f "java.*transcription-streaming" 2>/dev/null || true
+            sleep 1
+        else
+            break
         fi
     done
 
-    # Wait for all streams to stop
+    # Wait for our tracked PIDs (in case any are still around)
     for pid in "${STREAMS_PIDS[@]}"; do
         if [ -n "$pid" ]; then
             wait "$pid" 2>/dev/null || true
         fi
     done
+    if [ -n "$PRODUCER_PID" ]; then
+        wait "$PRODUCER_PID" 2>/dev/null || true
+    fi
 
     echo ""
     echo "Demo stopped. Goodbye!"
@@ -163,7 +185,7 @@ for i in 1 2 3; do
         > "$LOG_FILE" 2>&1 &
 
     STREAMS_PIDS+=($!)
-    echo "  Started (PID ${STREAMS_PIDS[-1]}, log: $LOG_FILE)"
+    echo "  Started (PID $!, log: $LOG_FILE)"
 done
 
 echo ""
@@ -244,8 +266,10 @@ echo "Press Ctrl+C to stop the demo..."
 echo ""
 
 # Wait indefinitely (cleanup will be called on Ctrl+C)
+# Disable set -e for the wait loop since sleep returns non-zero on SIGINT
+set +e
 while true; do
-    sleep 1
+    sleep 1 || true
 
     # Check if any critical process has died
     for i in "${!STREAMS_PIDS[@]}"; do

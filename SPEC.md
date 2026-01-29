@@ -269,12 +269,12 @@ SCHEMA_REGISTRY_API_SECRET=<sr-secret>
 
 Create a `.env.template` with 1Password secret references:
 ```bash
-BOOTSTRAP_SERVERS=op://Confluent/transcription-demo/bootstrap-servers
-CLUSTER_API_KEY=op://Confluent/transcription-demo/cluster-api-key
-CLUSTER_API_SECRET=op://Confluent/transcription-demo/cluster-api-secret
-SCHEMA_REGISTRY_URL=op://Confluent/transcription-demo/schema-registry-url
-SCHEMA_REGISTRY_API_KEY=op://Confluent/transcription-demo/sr-api-key
-SCHEMA_REGISTRY_API_SECRET=op://Confluent/transcription-demo/sr-api-secret
+BOOTSTRAP_SERVERS=op://Employee/transcription-demo/bootstrap-servers
+CLUSTER_API_KEY=op://Employee/transcription-demo/cluster-api-key
+CLUSTER_API_SECRET=op://Employee/transcription-demo/cluster-api-secret
+SCHEMA_REGISTRY_URL=op://Employee/transcription-demo/schema-registry-url
+SCHEMA_REGISTRY_API_KEY=op://Employee/transcription-demo/sr-api-key
+SCHEMA_REGISTRY_API_SECRET=op://Employee/transcription-demo/sr-api-secret
 ```
 
 Run applications with `op run`:

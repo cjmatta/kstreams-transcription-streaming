@@ -76,25 +76,23 @@
         </main>
     </div>
 
-    <!-- Add Session Modal -->
+    <!-- Watch Session Modal -->
     <div id="add-session-modal" class="modal hidden">
         <div class="modal-backdrop"></div>
         <div class="modal-content">
-            <h2>Start New Session</h2>
+            <h2>Watch Session</h2>
             <div class="form-group">
-                <label for="text-select">Select Text:</label>
-                <select id="text-select" class="form-control">
-                    <option value="hamlet">Hamlet (Shakespeare)</option>
-                    <option value="alice">Alice in Wonderland (Carroll)</option>
-                    <option value="gatsby">The Great Gatsby (Fitzgerald)</option>
-                    <option value="pride">Pride and Prejudice (Austen)</option>
-                    <option value="odyssey">The Odyssey (Homer)</option>
-                    <option value="frankenstein">Frankenstein (Shelley)</option>
+                <label for="session-select">Select Session:</label>
+                <select id="session-select" class="form-control">
+                    <!-- Options populated dynamically from available sessions -->
                 </select>
+                <p class="form-hint" id="no-sessions-hint" style="display: none; color: #888; margin-top: 8px;">
+                    No additional sessions available
+                </p>
             </div>
             <div class="modal-actions">
                 <button id="modal-cancel" class="btn btn-secondary">Cancel</button>
-                <button id="modal-start" class="btn btn-primary">Start</button>
+                <button id="modal-start" class="btn btn-primary">Watch</button>
             </div>
         </div>
     </div>

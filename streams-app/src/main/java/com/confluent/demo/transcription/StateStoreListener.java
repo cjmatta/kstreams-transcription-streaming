@@ -173,10 +173,26 @@ public class StateStoreListener {
 
     /**
      * Checks a single session for updates and broadcasts if changed.
+     * If the session has moved to another instance (due to rebalance),
+     * sends a redirect to all connected clients.
      *
      * @param sessionId The session ID to check
      */
     private void checkSessionForUpdates(String sessionId) {
+        // First check if we still own this session
+        if (!queryService.isLocal(sessionId)) {
+            // Session has moved to another instance - redirect clients
+            var owner = queryService.getInstanceForKey(sessionId);
+            if (owner != null) {
+                String redirectUrl = String.format("http://%s:%d/api/sessions/%s/stream",
+                        owner.host(), owner.port(), sessionId);
+                log.info("Session {} moved to {}:{}, redirecting clients", sessionId, owner.host(), owner.port());
+                sseManager.broadcastRedirect(sessionId, redirectUrl);
+                lastSeenTimestamps.remove(sessionId);
+            }
+            return;
+        }
+
         Optional<TranscriptionState> stateOpt = queryService.getTranscription(sessionId);
 
         if (stateOpt.isEmpty()) {
