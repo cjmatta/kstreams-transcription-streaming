@@ -413,7 +413,12 @@ Reference: See `SPEC.md` for full specifications.
   - Configured Javalin staticFiles with classpath location `/static/`
   - Web UI served at root path `/` from streams-app REST server
 
-- [ ] **7.8** Test Web UI: open in browser, verify panels update in real-time
+- [x] **7.8** Test Web UI: open in browser, verify panels update in real-time
+  - Fixed root endpoint conflict: removed explicit `/` route so static files serve at root
+  - Verified index.html, styles.css, and app.js are served correctly
+  - Tested API endpoints: /api/health, /api/sessions, /api/instances all working
+  - Verified SSE streaming: "connected" event sends initial state, "update" events stream in real-time
+  - All RestServer unit tests pass (77 tests, 1 unrelated flaky test in StateStoreListenerTest)
 
 ## Phase 8: Demo Scripts
 

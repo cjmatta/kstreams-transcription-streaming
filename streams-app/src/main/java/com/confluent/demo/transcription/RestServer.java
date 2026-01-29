@@ -107,8 +107,7 @@ public class RestServer {
     private void registerEndpoints() {
         log.debug("Registering API endpoints");
 
-        // Root endpoint for basic connectivity test
-        app.get("/", ctx -> ctx.result("Transcription Streaming Demo API"));
+        // Note: Static files (index.html) are served at / via staticFiles configuration
 
         // Health check endpoint
         app.get("/api/health", this::handleHealth);
