@@ -1,17 +1,504 @@
 /**
  * Live Transcription Streaming Demo - Application Logic
- * Full implementation will be added in Tasks 7.4-7.6
+ *
+ * Task 7.4: Session Panel Component
+ * Task 7.5: Instance Status Component (to be added)
+ * Task 7.6: Main Application Logic (to be added)
  */
 
 'use strict';
 
-// Application state
-const state = {
-    sessions: new Map(),
-    instances: []
+// Configuration
+const CONFIG = {
+    // Known instance ports
+    instancePorts: [8081, 8082, 8083],
+    // Reconnection settings
+    reconnectDelay: 2000,      // Initial delay before reconnect (ms)
+    maxReconnectDelay: 30000,  // Maximum delay between reconnects (ms)
+    reconnectBackoff: 1.5,     // Backoff multiplier for reconnect delay
+    // API base URL (relative to current host)
+    apiBasePath: '/api'
 };
 
-// Initialize application when DOM is ready
+// Application state
+const state = {
+    sessions: new Map(),  // Map<sessionId, SessionState>
+    instances: new Map()  // Map<port, InstanceState>
+};
+
+/**
+ * Session state object
+ * @typedef {Object} SessionState
+ * @property {string} sessionId
+ * @property {string} textSource
+ * @property {string} fullText
+ * @property {number} segmentCount
+ * @property {number} lastSegmentIndex
+ * @property {number} lastUpdated
+ * @property {EventSource} eventSource
+ * @property {HTMLElement} panel
+ * @property {'connecting'|'connected'|'disconnected'|'error'} connectionStatus
+ * @property {number} reconnectAttempts
+ * @property {number|null} reconnectTimeoutId
+ * @property {string|null} servingInstance - The instance (port) serving this session
+ */
+
+// ============================================================================
+// SESSION PANEL COMPONENT (Task 7.4)
+// ============================================================================
+
+/**
+ * Creates a session panel element for displaying a transcription stream
+ * @param {string} sessionId - The session identifier
+ * @returns {HTMLElement} The session panel element
+ */
+function createSessionPanel(sessionId) {
+    const panel = document.createElement('div');
+    panel.className = 'session-panel';
+    panel.dataset.sessionId = sessionId;
+
+    panel.innerHTML = `
+        <div class="panel-header">
+            <span class="session-id">${escapeHtml(sessionId)}</span>
+            <div class="panel-status">
+                <span class="via-instance"></span>
+                <span class="status-dot disconnected"></span>
+                <span class="status-text">Connecting...</span>
+            </div>
+        </div>
+        <div class="transcript-container">
+            <p class="transcript-text"></p>
+        </div>
+        <div class="panel-footer">
+            <span class="segment-count">Segments: 0</span>
+            <button class="btn-close" title="Close session">&times;</button>
+        </div>
+    `;
+
+    // Add close button handler
+    const closeBtn = panel.querySelector('.btn-close');
+    closeBtn.addEventListener('click', () => removeSession(sessionId));
+
+    return panel;
+}
+
+/**
+ * Updates the panel UI with new transcript state
+ * @param {string} sessionId - The session identifier
+ * @param {Object} data - The transcript state data
+ */
+function updatePanelWithData(sessionId, data) {
+    const session = state.sessions.get(sessionId);
+    if (!session || !session.panel) return;
+
+    const panel = session.panel;
+
+    // Update transcript text
+    const transcriptText = panel.querySelector('.transcript-text');
+    if (transcriptText && data.fullText !== undefined) {
+        transcriptText.textContent = data.fullText;
+        // Auto-scroll to bottom
+        const container = panel.querySelector('.transcript-container');
+        if (container) {
+            container.scrollTop = container.scrollHeight;
+        }
+    }
+
+    // Update segment count
+    const segmentCount = panel.querySelector('.segment-count');
+    if (segmentCount && data.segmentCount !== undefined) {
+        segmentCount.textContent = `Segments: ${data.segmentCount}`;
+    }
+
+    // Update session state
+    session.textSource = data.textSource || session.textSource;
+    session.fullText = data.fullText || '';
+    session.segmentCount = data.segmentCount || 0;
+    session.lastSegmentIndex = data.lastSegmentIndex || -1;
+    session.lastUpdated = data.lastUpdated || Date.now();
+}
+
+/**
+ * Updates the connection status indicator in the panel
+ * @param {string} sessionId - The session identifier
+ * @param {'connecting'|'connected'|'disconnected'|'error'} status - Connection status
+ * @param {string} [instancePort] - The instance port serving this session
+ */
+function updateConnectionStatus(sessionId, status, instancePort) {
+    const session = state.sessions.get(sessionId);
+    if (!session || !session.panel) return;
+
+    const panel = session.panel;
+    const statusDot = panel.querySelector('.status-dot');
+    const statusText = panel.querySelector('.status-text');
+    const viaInstance = panel.querySelector('.via-instance');
+
+    session.connectionStatus = status;
+    if (instancePort) {
+        session.servingInstance = instancePort;
+    }
+
+    // Remove all status classes
+    statusDot.classList.remove('connected', 'connecting', 'disconnected', 'error');
+
+    // Update status indicator
+    switch (status) {
+        case 'connected':
+            statusDot.classList.add('connected');
+            statusText.textContent = 'Live';
+            break;
+        case 'connecting':
+            statusDot.classList.add('connecting');
+            statusText.textContent = 'Connecting...';
+            break;
+        case 'disconnected':
+            statusDot.classList.add('disconnected');
+            statusText.textContent = 'Reconnecting...';
+            break;
+        case 'error':
+            statusDot.classList.add('error');
+            statusText.textContent = 'Error';
+            break;
+    }
+
+    // Update serving instance display
+    if (viaInstance && session.servingInstance) {
+        viaInstance.textContent = `via :${session.servingInstance}`;
+    }
+}
+
+/**
+ * Connects to the SSE endpoint for a session
+ * @param {string} sessionId - The session identifier
+ */
+function connectToSession(sessionId) {
+    const session = state.sessions.get(sessionId);
+    if (!session) return;
+
+    // Close existing connection if any
+    if (session.eventSource) {
+        session.eventSource.close();
+        session.eventSource = null;
+    }
+
+    // Clear any pending reconnect
+    if (session.reconnectTimeoutId) {
+        clearTimeout(session.reconnectTimeoutId);
+        session.reconnectTimeoutId = null;
+    }
+
+    updateConnectionStatus(sessionId, 'connecting');
+
+    // Create SSE connection
+    const sseUrl = `${CONFIG.apiBasePath}/sessions/${encodeURIComponent(sessionId)}/stream`;
+    const eventSource = new EventSource(sseUrl);
+    session.eventSource = eventSource;
+
+    // Handle connection open
+    eventSource.onopen = () => {
+        console.log(`SSE connected for session: ${sessionId}`);
+        session.reconnectAttempts = 0;  // Reset reconnect counter on successful connection
+    };
+
+    // Handle 'connected' event (initial state)
+    eventSource.addEventListener('connected', (event) => {
+        try {
+            const data = JSON.parse(event.data);
+            console.log(`Session ${sessionId} connected, initial state:`, data);
+
+            // Extract instance port from current URL if not provided
+            const instancePort = extractInstancePort();
+            updateConnectionStatus(sessionId, 'connected', instancePort);
+            updatePanelWithData(sessionId, data);
+        } catch (err) {
+            console.error(`Error parsing connected event for ${sessionId}:`, err);
+        }
+    });
+
+    // Handle 'update' event (new segment)
+    eventSource.addEventListener('update', (event) => {
+        try {
+            const data = JSON.parse(event.data);
+            updatePanelWithData(sessionId, data);
+        } catch (err) {
+            console.error(`Error parsing update event for ${sessionId}:`, err);
+        }
+    });
+
+    // Handle 'redirect' event (session is on another instance)
+    eventSource.addEventListener('redirect', (event) => {
+        try {
+            const data = JSON.parse(event.data);
+            console.log(`Session ${sessionId} redirect to:`, data);
+
+            // Close this connection and reconnect to the correct instance
+            eventSource.close();
+
+            if (data.host && data.port) {
+                session.servingInstance = data.port;
+                // For now, we'll just try reconnecting - the proxy should handle it
+                // In a multi-host setup, you might redirect to the other host
+                scheduleReconnect(sessionId);
+            }
+        } catch (err) {
+            console.error(`Error parsing redirect event for ${sessionId}:`, err);
+        }
+    });
+
+    // Handle 'error' event from server
+    eventSource.addEventListener('error', (event) => {
+        // This handles both SSE 'error' events and connection errors
+        if (eventSource.readyState === EventSource.CLOSED) {
+            console.log(`SSE connection closed for session: ${sessionId}`);
+            updateConnectionStatus(sessionId, 'disconnected');
+            scheduleReconnect(sessionId);
+        } else if (eventSource.readyState === EventSource.CONNECTING) {
+            console.log(`SSE reconnecting for session: ${sessionId}`);
+            updateConnectionStatus(sessionId, 'connecting');
+        } else {
+            console.error(`SSE error for session ${sessionId}:`, event);
+            updateConnectionStatus(sessionId, 'error');
+            scheduleReconnect(sessionId);
+        }
+    });
+}
+
+/**
+ * Schedules a reconnection attempt with exponential backoff
+ * @param {string} sessionId - The session identifier
+ */
+function scheduleReconnect(sessionId) {
+    const session = state.sessions.get(sessionId);
+    if (!session) return;
+
+    // Clear any existing reconnect timeout
+    if (session.reconnectTimeoutId) {
+        clearTimeout(session.reconnectTimeoutId);
+    }
+
+    // Calculate delay with exponential backoff
+    const delay = Math.min(
+        CONFIG.reconnectDelay * Math.pow(CONFIG.reconnectBackoff, session.reconnectAttempts),
+        CONFIG.maxReconnectDelay
+    );
+
+    console.log(`Scheduling reconnect for ${sessionId} in ${delay}ms (attempt ${session.reconnectAttempts + 1})`);
+
+    session.reconnectTimeoutId = setTimeout(() => {
+        session.reconnectAttempts++;
+        connectToSession(sessionId);
+    }, delay);
+}
+
+/**
+ * Disconnects from a session's SSE endpoint
+ * @param {string} sessionId - The session identifier
+ */
+function disconnectFromSession(sessionId) {
+    const session = state.sessions.get(sessionId);
+    if (!session) return;
+
+    // Clear reconnect timeout
+    if (session.reconnectTimeoutId) {
+        clearTimeout(session.reconnectTimeoutId);
+        session.reconnectTimeoutId = null;
+    }
+
+    // Close EventSource
+    if (session.eventSource) {
+        session.eventSource.close();
+        session.eventSource = null;
+    }
+
+    updateConnectionStatus(sessionId, 'disconnected');
+}
+
+/**
+ * Adds a new session panel and connects to its SSE stream
+ * @param {string} sessionId - The session identifier
+ */
+function addSession(sessionId) {
+    // Check if session already exists
+    if (state.sessions.has(sessionId)) {
+        console.log(`Session ${sessionId} already exists`);
+        return;
+    }
+
+    // Create session state
+    const sessionState = {
+        sessionId: sessionId,
+        textSource: '',
+        fullText: '',
+        segmentCount: 0,
+        lastSegmentIndex: -1,
+        lastUpdated: 0,
+        eventSource: null,
+        panel: null,
+        connectionStatus: 'disconnected',
+        reconnectAttempts: 0,
+        reconnectTimeoutId: null,
+        servingInstance: null
+    };
+
+    // Create panel element
+    const panel = createSessionPanel(sessionId);
+    sessionState.panel = panel;
+
+    // Add to state
+    state.sessions.set(sessionId, sessionState);
+
+    // Add panel to DOM
+    const panelContainer = document.getElementById('session-panels');
+    if (panelContainer) {
+        panelContainer.appendChild(panel);
+    }
+
+    // Hide empty state if visible
+    updateEmptyState();
+
+    // Connect to SSE stream
+    connectToSession(sessionId);
+
+    console.log(`Added session: ${sessionId}`);
+}
+
+/**
+ * Removes a session panel and disconnects from its SSE stream
+ * @param {string} sessionId - The session identifier
+ */
+function removeSession(sessionId) {
+    const session = state.sessions.get(sessionId);
+    if (!session) return;
+
+    // Disconnect from SSE
+    disconnectFromSession(sessionId);
+
+    // Remove panel from DOM
+    if (session.panel && session.panel.parentNode) {
+        session.panel.parentNode.removeChild(session.panel);
+    }
+
+    // Remove from state
+    state.sessions.delete(sessionId);
+
+    // Show empty state if no sessions
+    updateEmptyState();
+
+    console.log(`Removed session: ${sessionId}`);
+}
+
+/**
+ * Shows or hides the empty state based on session count
+ */
+function updateEmptyState() {
+    const emptyState = document.getElementById('empty-state');
+    const panelContainer = document.getElementById('session-panels');
+
+    if (!emptyState) return;
+
+    if (state.sessions.size === 0) {
+        emptyState.classList.remove('hidden');
+        if (panelContainer) {
+            panelContainer.classList.add('hidden');
+        }
+    } else {
+        emptyState.classList.add('hidden');
+        if (panelContainer) {
+            panelContainer.classList.remove('hidden');
+        }
+    }
+}
+
+// ============================================================================
+// UTILITY FUNCTIONS
+// ============================================================================
+
+/**
+ * Escapes HTML special characters to prevent XSS
+ * @param {string} text - The text to escape
+ * @returns {string} The escaped text
+ */
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+/**
+ * Extracts the instance port from the current page URL
+ * @returns {string|null} The port number or null
+ */
+function extractInstancePort() {
+    const port = window.location.port;
+    return port || null;
+}
+
+// ============================================================================
+// PLACEHOLDER FUNCTIONS (to be implemented in Tasks 7.5 and 7.6)
+// ============================================================================
+
+/**
+ * Updates instance status indicators
+ * TODO: Implement in Task 7.5
+ */
+function updateInstanceStatus() {
+    // Will poll /api/instances and update status bar
+}
+
+/**
+ * Fetches and displays active sessions
+ * TODO: Implement in Task 7.6
+ */
+function loadActiveSessions() {
+    // Will fetch /api/sessions and create panels
+}
+
+/**
+ * Handles reset button click
+ * TODO: Implement in Task 7.6
+ */
+function handleReset() {
+    // Will call reset endpoint and clear UI
+}
+
+/**
+ * Handles add session button click
+ * TODO: Implement in Task 7.6
+ */
+function handleAddSession() {
+    // Will show modal and start new session
+}
+
+// ============================================================================
+// INITIALIZATION
+// ============================================================================
+
+/**
+ * Initialize application when DOM is ready
+ */
 document.addEventListener('DOMContentLoaded', () => {
     console.log('Transcription Streaming Demo initialized');
+
+    // Initialize empty state
+    updateEmptyState();
+
+    // TODO: Task 7.5 - Set up instance status polling
+    // TODO: Task 7.6 - Load active sessions and set up button handlers
 });
+
+// Export functions for testing and external use
+if (typeof module !== 'undefined' && module.exports) {
+    module.exports = {
+        createSessionPanel,
+        updatePanelWithData,
+        updateConnectionStatus,
+        connectToSession,
+        disconnectFromSession,
+        addSession,
+        removeSession,
+        scheduleReconnect,
+        escapeHtml,
+        state,
+        CONFIG
+    };
+}

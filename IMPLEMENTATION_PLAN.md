@@ -376,12 +376,16 @@ Reference: See `SPEC.md` for full specifications.
   - Custom scrollbar styling for transcript containers
   - Print-friendly styles
 
-- [ ] **7.4** Create `app.js` - Session Panel Component:
+- [x] **7.4** Create `app.js` - Session Panel Component:
   - Function to create a session panel element
   - Connect to SSE endpoint for that session
   - Update transcript text as events arrive
   - Update connection status indicator
   - Handle reconnection on disconnect
+  - Implemented createSessionPanel(), updatePanelWithData(), updateConnectionStatus()
+  - SSE connection with EventSource for 'connected', 'update', 'redirect' events
+  - Exponential backoff reconnection via scheduleReconnect()
+  - Added addSession(), removeSession(), disconnectFromSession() lifecycle methods
 
 - [ ] **7.5** Create `app.js` - Instance Status Component:
   - Poll `/api/instances` on all known ports (8081, 8082, 8083)

@@ -191,6 +191,11 @@ body {
     background-color: var(--color-danger);
 }
 
+.status-dot.error {
+    background-color: var(--color-danger);
+    animation: pulse 0.5s infinite;
+}
+
 .status-dot.connecting {
     background-color: var(--color-warning);
     animation: pulse 1.5s infinite;
@@ -393,19 +398,21 @@ body {
 }
 
 /* Panel Close Button */
-.panel-close {
+.panel-close,
+.btn-close {
     background: none;
     border: none;
     cursor: pointer;
-    padding: 4px;
+    padding: 4px 8px;
     color: var(--color-text-secondary);
     border-radius: var(--radius-sm);
     transition: all var(--transition-fast);
-    font-size: 1rem;
+    font-size: 1.25rem;
     line-height: 1;
 }
 
-.panel-close:hover {
+.panel-close:hover,
+.btn-close:hover {
     background-color: var(--color-danger);
     color: #ffffff;
 }
