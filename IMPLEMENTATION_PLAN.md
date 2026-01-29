@@ -287,7 +287,14 @@ Reference: See `SPEC.md` for full specifications.
   - RestServer starts after KafkaStreams.start() completes
   - Graceful shutdown stops RestServer before closing Kafka Streams
 
-- [ ] **5.8** Test REST API: run 2 instances, query sessions from either
+- [x] **5.8** Test REST API: run 2 instances, query sessions from either
+  - Tested with 2 instances on ports 8081 and 8082
+  - Verified /api/health returns status on both instances
+  - Verified /api/instances shows all instances with partition assignments (3 each)
+  - Verified /api/sessions returns locally-owned sessions
+  - Verified /api/sessions/{sessionId} returns data when local, 307 redirect when remote
+  - Verified 404 for non-existent sessions
+  - Producer streaming worked correctly with 3 sessions distributed across instances
 
 ## Phase 6: Server-Sent Events
 
