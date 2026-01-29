@@ -307,10 +307,14 @@ Reference: See `SPEC.md` for full specifications.
   - Uses ConcurrentHashMap and CopyOnWriteArraySet for thread-safe connection tracking
   - Added comprehensive unit tests (18 tests)
 
-- [ ] **6.2** Create `StateStoreListener` that polls for changes:
+- [x] **6.2** Create `StateStoreListener` that polls for changes:
   - Background thread that periodically (100ms) checks state store
   - Detects new segments by comparing lastUpdated timestamps
   - Notifies SseManager of new segments
+  - Added clearCachedTimestamp() method for forcing broadcast on new connections
+  - Added getTrackedSessionCount() for monitoring
+  - Uses ScheduledExecutorService with daemon thread
+  - Added comprehensive unit tests (19 tests)
 
 - [ ] **6.3** Implement `GET /api/sessions/{sessionId}/stream`:
   - Validate sessionId exists (or will exist)
