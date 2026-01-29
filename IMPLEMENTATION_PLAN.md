@@ -23,7 +23,7 @@ Reference: See `SPEC.md` for full specifications.
 
 ## Phase 0.5: Confluent Cloud Infrastructure (Terraform)
 
-- [ ] **0.1** Create `terraform/` directory structure:
+- [x] **0.1** Create `terraform/` directory structure:
   ```
   terraform/
   ├── main.tf
@@ -33,24 +33,24 @@ Reference: See `SPEC.md` for full specifications.
   └── .gitignore
   ```
 
-- [ ] **0.2** Create `terraform/variables.tf`:
+- [x] **0.2** Create `terraform/variables.tf`:
   - `confluent_cloud_api_key` and `confluent_cloud_api_secret`
   - `environment_id` - Confluent Cloud environment
   - `cluster_id` - Kafka cluster ID
   - `service_account_id` - SA with prefix permissions
 
-- [ ] **0.3** Create `terraform/main.tf`:
+- [x] **0.3** Create `terraform/main.tf`:
   - Configure Confluent provider
   - Data sources for existing cluster and environment
   - `confluent_kafka_topic` for `transcription-segments` (6 partitions)
   - Schema Registry schema resource (optional, auto-register works too)
 
-- [ ] **0.4** Create `terraform/outputs.tf`:
+- [x] **0.4** Create `terraform/outputs.tf`:
   - Output bootstrap servers
   - Output Schema Registry URL
   - Output topic name
 
-- [ ] **0.5** Create `terraform/.env.template` for 1Password integration:
+- [x] **0.5** Create `terraform/.env.template` for 1Password integration:
   ```bash
   TF_VAR_confluent_cloud_api_key=op://Confluent/transcription-demo/cloud-api-key
   TF_VAR_confluent_cloud_api_secret=op://Confluent/transcription-demo/cloud-api-secret
@@ -60,7 +60,7 @@ Reference: See `SPEC.md` for full specifications.
   TF_VAR_kafka_cluster_id=op://Confluent/transcription-demo/cluster-id
   ```
 
-- [ ] **0.6** Create `terraform/.gitignore`:
+- [x] **0.6** Create `terraform/.gitignore`:
   - Ignore `*.tfvars` (contains secrets)
   - Ignore `.terraform/` directory
   - Ignore `*.tfstate*` files

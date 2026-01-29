@@ -1,0 +1,15 @@
+# Confluent Cloud API credentials (from Cloud API Keys page)
+# These are NOT the same as Kafka cluster API keys
+confluent_cloud_api_key    = "YOUR_CLOUD_API_KEY"
+confluent_cloud_api_secret = "YOUR_CLOUD_API_SECRET"
+
+# Environment and Cluster IDs (from Confluent Cloud Console)
+environment_id   = "env-xxxxx"
+kafka_cluster_id = "lkc-xxxxx"
+
+# Kafka API credentials (cluster-specific API key with topic management permissions)
+kafka_api_key    = "YOUR_KAFKA_API_KEY"
+kafka_api_secret = "YOUR_KAFKA_API_SECRET"
+
+# Optional: Service Account ID (for reference)
+# service_account_id = "sa-xxxxx"
