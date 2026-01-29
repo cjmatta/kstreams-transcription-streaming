@@ -74,7 +74,7 @@ Reference: See `SPEC.md` for full specifications.
 
 ## Phase 1: Project Setup
 
-- [ ] **1.1** Create Gradle multi-module project structure:
+- [x] **1.1** Create Gradle multi-module project structure:
   ```
   transcription-streaming/
   ├── build.gradle.kts (root)
