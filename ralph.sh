@@ -54,6 +54,13 @@ DO NOT:
 - Mark multiple tasks as done
 - Bundle "small" or "related" tasks together
 - Skip ahead to other tasks
+- Mark a task complete if it failed or has blockers
+
+TASK COMPLETION RULES:
+- Only mark a task [x] if it FULLY SUCCEEDED with no errors or blockers
+- If a test fails, the task is NOT complete - leave it [ ] and output RALPH_BLOCKED
+- If you discover a permission issue, infrastructure problem, or external blocker - do NOT mark complete
+- "Attempted but failed" is NOT the same as "complete"
 
 Each iteration = ONE task = ONE commit. This keeps context fresh and progress trackable.
 
