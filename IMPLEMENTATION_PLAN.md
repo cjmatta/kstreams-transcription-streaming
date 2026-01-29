@@ -184,11 +184,12 @@ Reference: See `SPEC.md` for full specifications.
   - Graceful shutdown support
   - Includes async streaming via CompletableFuture and ExecutorService
 
-- [ ] **3.5** Create `ProducerApp` main class:
+- [x] **3.5** Create `ProducerApp` main class:
   - Parse command line args: number of sessions, delay, specific texts
   - Start N concurrent session streams
   - Auto-assign texts round-robin if not specified
   - Handle Ctrl+C gracefully
+  - Uses picocli for CLI argument parsing with --sessions, --delay, --texts options
 
 - [ ] **3.6** Test producer manually: run and verify messages in Confluent Cloud Console
 
