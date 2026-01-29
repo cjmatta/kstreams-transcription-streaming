@@ -272,10 +272,12 @@ Reference: See `SPEC.md` for full specifications.
   - Added handleSessions() method with 503 response when not ready
   - Added 3 unit tests: sessions returned, empty list, 503 when not ready
 
-- [ ] **5.6** Implement `GET /api/sessions/{sessionId}`:
+- [x] **5.6** Implement `GET /api/sessions/{sessionId}`:
   - Query state store for the session
   - If local, return TranscriptionState as JSON
   - If remote, return redirect to correct instance (HTTP 307)
+  - Added handleSession() method with 503, 404, and 307 response handling
+  - Added 4 unit tests: local found, 404 not found, 307 redirect, 503 not ready
 
 - [ ] **5.7** Update `StreamsApp` main class:
   - Accept command-line args for port and state.dir

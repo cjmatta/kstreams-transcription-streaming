@@ -2,6 +2,7 @@ package com.confluent.demo.transcription;
 
 import io.javalin.Javalin;
 import io.javalin.http.Context;
+import io.javalin.http.HttpStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -81,7 +82,7 @@ public class RestServer {
      * - GET /api/health - Health check
      * - GET /api/instances - List all Streams instances with partition assignments
      * - GET /api/sessions - List all session IDs (locally-owned)
-     * - GET /api/sessions/{sessionId} - Get session state (TODO: 5.6)
+     * - GET /api/sessions/{sessionId} - Get session state (redirects to owner if remote)
      * - GET /api/sessions/{sessionId}/stream - SSE stream (TODO: Phase 6)
      */
     private void registerEndpoints() {
@@ -98,6 +99,9 @@ public class RestServer {
 
         // Sessions endpoint
         app.get("/api/sessions", this::handleSessions);
+
+        // Single session endpoint
+        app.get("/api/sessions/{sessionId}", this::handleSession);
     }
 
     /**
@@ -167,6 +171,52 @@ public class RestServer {
 
         var sessionIds = queriesService.getAllSessionIds();
         ctx.json(java.util.Map.of("sessions", sessionIds));
+    }
+
+    /**
+     * Handles GET /api/sessions/{sessionId} requests.
+     *
+     * Returns the TranscriptionState for the specified session as JSON.
+     * If the session is owned by another instance, returns HTTP 307 redirect.
+     * Returns 503 if state store is not ready, 404 if session not found.
+     */
+    private void handleSession(Context ctx) {
+        String sessionId = ctx.pathParam("sessionId");
+
+        if (!queriesService.isReady()) {
+            log.warn("Session request failed: state store not ready");
+            ctx.status(503);
+            ctx.json(java.util.Map.of(
+                    "error", "State store not ready",
+                    "sessionId", sessionId
+            ));
+            return;
+        }
+
+        // Check if this session is owned by this instance
+        if (!queriesService.isLocal(sessionId)) {
+            // Redirect to the owning instance
+            var owner = queriesService.getInstanceForKey(sessionId);
+            String redirectUrl = String.format("http://%s:%d/api/sessions/%s",
+                    owner.host(), owner.port(), sessionId);
+            log.debug("Redirecting session {} request to {}", sessionId, redirectUrl);
+            ctx.redirect(redirectUrl, HttpStatus.TEMPORARY_REDIRECT);
+            return;
+        }
+
+        // Query local state store
+        var stateOpt = queriesService.getTranscription(sessionId);
+        if (stateOpt.isEmpty()) {
+            log.debug("Session not found: {}", sessionId);
+            ctx.status(404);
+            ctx.json(java.util.Map.of(
+                    "error", "Session not found",
+                    "sessionId", sessionId
+            ));
+            return;
+        }
+
+        ctx.json(stateOpt.get());
     }
 
     /**
