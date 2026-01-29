@@ -88,12 +88,12 @@ Reference: See `SPEC.md` for full specifications.
       └── build.gradle.kts
   ```
 
-- [ ] **1.2** Configure root `build.gradle.kts` with:
+- [x] **1.2** Configure root `build.gradle.kts` with:
   - Java 17 toolchain
   - Common dependencies plugin
   - Confluent Maven repository (https://packages.confluent.io/maven/)
 
-- [ ] **1.3** Create `gradle.properties` with Confluent Cloud placeholders:
+- [x] **1.3** Create `gradle.properties` with Confluent Cloud placeholders:
   ```
   bootstrapServers=PLACEHOLDER
   clusterApiKey=PLACEHOLDER
@@ -103,13 +103,13 @@ Reference: See `SPEC.md` for full specifications.
   schemaRegistryApiSecret=PLACEHOLDER
   ```
 
-- [ ] **1.4** Create `.gitignore` excluding:
+- [x] **1.4** Create `.gitignore` excluding:
   - Build directories
   - IDE files
   - State store directories
   - `.env` files (but not `.env.template`)
 
-- [ ] **1.5** Create `.env.template` with 1Password secret references:
+- [x] **1.5** Create `.env.template` with 1Password secret references:
   ```bash
   BOOTSTRAP_SERVERS=op://Employee/transcription-demo/bootstrap-servers
   CLUSTER_API_KEY=op://Employee/transcription-demo/cluster-api-key
