@@ -298,11 +298,14 @@ Reference: See `SPEC.md` for full specifications.
 
 ## Phase 6: Server-Sent Events
 
-- [ ] **6.1** Create `SseManager` class:
+- [x] **6.1** Create `SseManager` class:
   - Track active SSE connections per sessionId
   - Method: `addConnection(sessionId, SseClient)`
   - Method: `removeConnection(sessionId, SseClient)`
   - Method: `broadcast(sessionId, event)` -> send to all clients watching that session
+  - Added helper methods: `getClientCount()`, `getTotalClientCount()`, `getActiveSessionCount()`, `getActiveSessionIds()`, `closeAll()`
+  - Uses ConcurrentHashMap and CopyOnWriteArraySet for thread-safe connection tracking
+  - Added comprehensive unit tests (18 tests)
 
 - [ ] **6.2** Create `StateStoreListener` that polls for changes:
   - Background thread that periodically (100ms) checks state store
