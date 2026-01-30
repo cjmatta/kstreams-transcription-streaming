@@ -10,8 +10,7 @@ A demonstration application showcasing **Kafka Streams with KTables and Interact
 4. **Deployable Anywhere** - Run locally, via Docker, or on Kubernetes
 
 ## Architecture
-
-![Architecture Diagram](./Kafka Streams Transcription Service.png)
+![Architecture Diagram](./Kafka%20Streams%20Transcription%20Service.png)
 
 ## Prerequisites
 
@@ -132,6 +131,7 @@ Press `Ctrl+C` to stop all components. Open http://localhost:8081 to view the We
 
 **Open Web UI:**
 Navigate to http://localhost:8081 in your browser.
+
 ![Screen Recording](./Screen%20Recording%202026-01-29%20at%204.17.55 PM.gif)
 
 
